@@ -1,0 +1,163 @@
+/* ============================================================
+   Neon Typing Arcade — CRT arcade terminal theme
+   ============================================================ */
+
+:root {
+  --bg-0: #04060d;
+  --bg-1: #0a1020;
+  --bg-2: #0e1730;
+  --panel: rgba(10, 20, 40, 0.72);
+  --panel-solid: #0b1526;
+  --line: rgba(0, 240, 255, 0.18);
+  --line-strong: rgba(0, 240, 255, 0.45);
+
+  --cyan: #00f0ff;
+  --magenta: #ff2d78;
+  --amber: #ffb800;
+  --ok: #3dff8b;
+  --err: #ff3860;
+  --dim: #5a7390;
+  --text: #c8e6ff;
+
+  --font-display: 'Orbitron', sans-serif;
+  --font-mono: 'Share Tech Mono', ui-monospace, Consolas, monospace;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 700px at 70% -10%, rgba(0, 240, 255, 0.07), transparent 60%),
+    radial-gradient(900px 600px at 15% 110%, rgba(255, 45, 120, 0.06), transparent 55%),
+    var(--bg-0);
+  color: var(--text);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- global CRT overlays ---------- */
+
+.crt-scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 900;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  mix-blend-mode: multiply;
+}
+
+.crt-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 901;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+/* ---------- shared primitives ---------- */
+
+.glow-cyan {
+  color: var(--cyan);
+  text-shadow: 0 0 6px rgba(0, 240, 255, 0.75), 0 0 22px rgba(0, 240, 255, 0.35);
+}
+
+.glow-magenta {
+  color: var(--magenta);
+  text-shadow: 0 0 6px rgba(255, 45, 120, 0.75), 0 0 22px rgba(255, 45, 120, 0.35);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+}
+
+.hud-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* neon button */
+.btn-neon {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  background: rgba(0, 240, 255, 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 0.7em 1.6em;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: background 0.15s, box-shadow 0.15s, color 0.15s;
+}
+.btn-neon:hover,
+.btn-neon:focus-visible {
+  background: rgba(0, 240, 255, 0.16);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), inset 0 0 12px rgba(0, 240, 255, 0.12);
+  outline: none;
+}
+.btn-neon--magenta {
+  color: var(--magenta);
+  border-color: rgba(255, 45, 120, 0.5);
+  background: rgba(255, 45, 120, 0.06);
+}
+.btn-neon--magenta:hover {
+  background: rgba(255, 45, 120, 0.16);
+  box-shadow: 0 0 18px rgba(255, 45, 120, 0.35), inset 0 0 12px rgba(255, 45, 120, 0.12);
+}
+
+/* ---------- shared keyframes ---------- */
+
+@keyframes pop-in {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.12); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes blink-caret {
+  0%, 60% { opacity: 1; }
+  61%, 100% { opacity: 0.15; }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes flare {
+  0% { filter: brightness(1); transform: scale(1); }
+  35% { filter: brightness(2.2); transform: scale(1.18); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+@keyframes float-up {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-46px); opacity: 0; }
+}
+
+::selection {
+  background: rgba(0, 240, 255, 0.3);
+}
