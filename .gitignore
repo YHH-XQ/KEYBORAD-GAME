@@ -3,3 +3,10 @@ dist/
 *.local
 .DS_Store
 server/data/
+
+# IDE / 本地工具目录（不上传）
+.idea/
+.codegraph/
+.codeartsdoer/
+.zcode/
+.merkle-snapshot.json
