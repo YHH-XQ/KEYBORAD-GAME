@@ -8,21 +8,25 @@ import SettingsModal from './SettingsModal.vue'
 const emit = defineEmits<{ select: [mode: GameMode]; switchUser: [] }>()
 
 const showSettings = ref(false)
-// 当前键盘选中的模式：←/→ 切换、Enter 启动；鼠标 hover 同步，保证两种操作方式一致
-const selected = ref<GameMode>('word')
+
+// 卡片顺序与键盘选中：←/→ 在三张卡间循环，Enter 进入选中模式；鼠标 hover 同步
+const ORDER: GameMode[] = ['word', 'study', 'shooting']
+const selectedIndex = ref(0)
+const selected = computed(() => ORDER[selectedIndex.value])
 
 const bests = computed(() => ({
   word: getBest('word'),
+  study: getBest('study'),
   shooting: getBest('shooting'),
 }))
 
 function onKeydown(e: KeyboardEvent) {
   if (showSettings.value) return
   if (e.key === 'ArrowLeft') {
-    selected.value = 'word'
+    selectedIndex.value = (selectedIndex.value + ORDER.length - 1) % ORDER.length
     e.preventDefault()
   } else if (e.key === 'ArrowRight') {
-    selected.value = 'shooting'
+    selectedIndex.value = (selectedIndex.value + 1) % ORDER.length
     e.preventDefault()
   } else if (e.key === 'Enter') {
     // 阻止聚焦卡片上的原生 click 激活，避免 select 触发两次
@@ -55,8 +59,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <button
         class="mode-card mode-word"
         :class="{ selected: selected === 'word' }"
-        @mouseenter="selected = 'word'"
-        @focus="selected = 'word'"
+        @mouseenter="selectedIndex = 0"
+        @focus="selectedIndex = 0"
         @click="emit('select', 'word')"
       >
         <div class="card-glyph glyph-word">
@@ -81,10 +85,39 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </button>
 
       <button
+        class="mode-card mode-study"
+        :class="{ selected: selected === 'study' }"
+        @mouseenter="selectedIndex = 1"
+        @focus="selectedIndex = 1"
+        @click="emit('select', 'study')"
+      >
+        <div class="card-glyph glyph-study">
+          <span class="gs-en">word</span>
+          <span class="gs-arrow">→</span>
+          <span class="gs-cn">中文</span>
+        </div>
+        <h2 class="card-title">背 单 词</h2>
+        <p class="card-desc">
+          默写 / 抄写 / 四选一三种玩法，<br />闯关计分或自由练习。
+        </p>
+        <div class="card-best">
+          <template v-if="bests.study.score > 0">
+            <span class="best-label">最高纪录</span>
+            <span class="best-val hud-num">{{ bests.study.score.toLocaleString() }}</span>
+            <span class="best-sub">LV.{{ bests.study.level }} · {{ bests.study.wpm }} WPM</span>
+          </template>
+          <template v-else>
+            <span class="best-empty">尚无纪录 — 虚位以待</span>
+          </template>
+        </div>
+        <div class="card-hint">按 ENTER 选玩法</div>
+      </button>
+
+      <button
         class="mode-card mode-shooting"
         :class="{ selected: selected === 'shooting' }"
-        @mouseenter="selected = 'shooting'"
-        @focus="selected = 'shooting'"
+        @mouseenter="selectedIndex = 2"
+        @focus="selectedIndex = 2"
         @click="emit('select', 'shooting')"
       >
         <div class="card-glyph glyph-ship">
@@ -245,6 +278,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   border-color: rgba(255, 45, 120, 0.5);
   box-shadow: 0 0 30px rgba(255, 45, 120, 0.18), inset 0 0 30px rgba(255, 45, 120, 0.05);
 }
+.mode-study:hover,
+.mode-study:focus-visible,
+.mode-study.selected {
+  border-color: rgba(255, 184, 0, 0.55);
+  box-shadow: 0 0 30px rgba(255, 184, 0, 0.18), inset 0 0 30px rgba(255, 184, 0, 0.05);
+}
 
 .card-glyph {
   height: 64px;
@@ -325,6 +364,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 .mode-shooting .card-title {
   color: var(--magenta);
+}
+.mode-study .card-title {
+  color: var(--amber);
+}
+
+/* study glyph: word → 中文 */
+.glyph-study {
+  align-items: baseline;
+  gap: 10px;
+}
+.gs-en {
+  font-size: 24px;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+}
+.gs-arrow {
+  color: var(--dim);
+  animation: blink-caret 1.2s steps(1) infinite;
+}
+.gs-cn {
+  font-size: 26px;
+  color: var(--amber);
+  text-shadow: 0 0 12px rgba(255, 184, 0, 0.6);
 }
 
 .card-desc {

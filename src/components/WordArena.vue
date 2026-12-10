@@ -5,6 +5,8 @@ import TypedWord from './TypedWord.vue'
 const props = defineProps<{
   currentWord: string
   typedLen: number
+  /** 当前单词的中文释义 */
+  meaning?: string
   preview: string[]
   errorFlash: number
 }>()
@@ -26,6 +28,7 @@ watch(
 
       <div class="word-holder">
         <TypedWord :word="currentWord" :typed="typedLen" size="lg" />
+        <div v-if="meaning" class="word-meaning">{{ meaning }}</div>
       </div>
 
       <!-- 浮动的完成提示占位（保持布局稳定） -->
@@ -77,6 +80,20 @@ watch(
 
 .word-holder {
   filter: drop-shadow(0 0 24px rgba(0, 240, 255, 0.12));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.word-meaning {
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  opacity: 0.9;
+  text-shadow: 0 0 12px rgba(255, 184, 0, 0.25);
+  max-width: 640px;
+  text-align: center;
 }
 
 .preview {

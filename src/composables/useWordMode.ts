@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import type { LevelConfig, ModeEngine } from '../types'
-import { pickWord, getRandomWords } from '../data/words'
+import { pickWord, getRandomWords, meaningOf } from '../data/words'
 import { createEngineBase } from './engineBase'
 import { computeWordPoints } from './useScore'
 import { sfx } from './useAudio'
@@ -11,6 +11,8 @@ import { sfx } from './useAudio'
 export function useWordMode(): ModeEngine & {
   currentWord: Ref<string>
   typedLen: Ref<number>
+  /** 当前单词的中文释义 */
+  currentMeaning: ComputedRef<string>
   /** 错误闪红触发器（递增计数驱动动画） */
   errorFlash: Ref<number>
   /** 最近一次按错的键 */
@@ -36,6 +38,8 @@ export function useWordMode(): ModeEngine & {
   const nextKey: ComputedRef<string> = computed(() =>
     wordDoneDelay >= 0 ? '' : currentWord.value[typedLen.value] ?? '',
   )
+
+  const currentMeaning: ComputedRef<string> = computed(() => meaningOf(currentWord.value))
 
   function fillQueue(cfg: LevelConfig) {
     preview.value = getRandomWords(3, cfg.wordLenMin, cfg.wordLenMax, recent)
@@ -126,6 +130,7 @@ export function useWordMode(): ModeEngine & {
     getRunRecord: base.getRunRecord,
     currentWord,
     typedLen,
+    currentMeaning,
     errorFlash,
     wrongKey,
     preview,

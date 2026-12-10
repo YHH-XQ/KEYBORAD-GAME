@@ -79,7 +79,7 @@ export function createStore(dataDir) {
     let s = db.state[id]
     if (!isPlainObject(s)) s = db.state[id] = {}
     if (!isPlainObject(s.best)) s.best = {}
-    for (const mode of ['word', 'shooting']) {
+    for (const mode of ['word', 'study', 'shooting']) {
       const r = s.best[mode]
       s.best[mode] =
         isPlainObject(r) && Number.isFinite(Number(r.score))
@@ -137,7 +137,11 @@ export function createStore(dataDir) {
       const s = ensureState(id)
       return {
         user,
-        best: { word: { ...s.best.word }, shooting: { ...s.best.shooting } },
+        best: {
+          word: { ...s.best.word },
+          study: { ...s.best.study },
+          shooting: { ...s.best.shooting },
+        },
         settings: { ...s.settings },
       }
     },
@@ -149,7 +153,7 @@ export function createStore(dataDir) {
      */
     mergeBest(id, mode, rec) {
       if (!findUser(id)) return null
-      if (mode !== 'word' && mode !== 'shooting') return null
+      if (mode !== 'word' && mode !== 'study' && mode !== 'shooting') return null
       if (
         !isPlainObject(rec) ||
         !Number.isFinite(Number(rec.score)) ||

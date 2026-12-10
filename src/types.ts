@@ -1,6 +1,15 @@
 import type { ComputedRef, Ref } from 'vue'
 
-export type GameMode = 'word' | 'shooting'
+export type GameMode = 'word' | 'study' | 'shooting'
+
+/** 背单词玩法：默写 / 抄写 / 选择 */
+export type StudyStyle = 'dictation' | 'copy' | 'quiz'
+
+/** 背单词错词（word + 释义，本局去重） */
+export interface StudyMissed {
+  word: string
+  meaning: string
+}
 
 export type GameStatus = 'countdown' | 'playing' | 'paused' | 'levelClear' | 'gameOver'
 

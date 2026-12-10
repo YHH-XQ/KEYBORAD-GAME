@@ -86,7 +86,7 @@ export function createApiHandler(store) {
       return json(res, 200, { best: state.best, settings: state.settings })
     }
 
-    if ((m = p.match(/^\/api\/users\/([^/]+)\/best\/(word|shooting)$/)) && method === 'PUT') {
+    if ((m = p.match(/^\/api\/users\/([^/]+)\/best\/(word|study|shooting)$/)) && method === 'PUT') {
       let body
       try {
         body = await readBody(req)

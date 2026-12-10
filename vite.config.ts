@@ -43,4 +43,8 @@ function arcadeServerPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), arcadeServerPlugin()],
+  // host: 局域网设备可直接访问（手机/其他电脑连同一 Wi-Fi 即可玩）
+  // port + strictPort: 固定 5173，端口被占时报错退出而不是漂移
+  server: { host: true, port: 5173, strictPort: true },
+  preview: { host: true, port: 5173, strictPort: true },
 })

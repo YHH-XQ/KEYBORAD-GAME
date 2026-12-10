@@ -1,24 +1,28 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
-import type { BestRecord, GameMode, ModeEngine } from '../types'
+import type { BestRecord, GameMode, ModeEngine, StudyStyle } from '../types'
 import { useWordMode } from '../composables/useWordMode'
 import { useShootingMode } from '../composables/useShootingMode'
+import { useStudyMode } from '../composables/useStudyMode'
 import { submitRun } from '../composables/useScores'
 import { useGameLoop } from '../composables/useGameLoop'
 import GameHud from './GameHud.vue'
 import WordArena from './WordArena.vue'
 import ShootingArena from './ShootingArena.vue'
+import StudyArena from './StudyArena.vue'
+import QuizArena from './QuizArena.vue'
 import VirtualKeyboard from './VirtualKeyboard.vue'
 import CountdownOverlay from './CountdownOverlay.vue'
 import LevelResultOverlay from './LevelResultOverlay.vue'
 
-const props = defineProps<{ mode: GameMode; startLevel?: number }>()
+const props = defineProps<{ mode: GameMode; startLevel?: number; studyStyle?: StudyStyle }>()
 const emit = defineEmits<{ finish: [rec: BestRecord]; exit: [] }>()
 
-// 分别持有两种引擎实例，避免在联合类型上访问模式专属字段
+// 分别持有各模式引擎实例，避免在联合类型上访问模式专属字段
 const wordEngine = props.mode === 'word' ? useWordMode() : null
 const shootEngine = props.mode === 'shooting' ? useShootingMode() : null
-const engine: ModeEngine = (wordEngine ?? shootEngine)!
+const studyEngine = props.mode === 'study' ? useStudyMode(props.studyStyle ?? 'dictation') : null
+const engine: ModeEngine = (wordEngine ?? shootEngine ?? studyEngine)!
 const loop = useGameLoop((dt) => engine.tick(dt))
 
 let finishTimer = 0
@@ -77,10 +81,34 @@ function exitGame() {
         v-if="wordEngine"
         :current-word="wordEngine.currentWord.value"
         :typed-len="wordEngine.typedLen.value"
+        :meaning="wordEngine.currentMeaning.value"
         :preview="wordEngine.preview.value"
         :error-flash="wordEngine.errorFlash.value"
       />
-      <ShootingArena v-else-if="shootEngine" :engine="shootEngine" />
+      <ShootingArena
+        v-else-if="shootEngine"
+        :engine="shootEngine"
+        :locked-meaning="shootEngine.lockedMeaning.value"
+      />
+      <StudyArena
+        v-else-if="studyEngine && studyEngine.styleName !== 'quiz'"
+        :study-style="studyEngine.styleName"
+        :word="studyEngine.currentWord.value"
+        :meaning="studyEngine.currentMeaning.value"
+        :typed-len="studyEngine.typedLen.value"
+        :reveal="studyEngine.reveal.value"
+        :preview="studyEngine.preview.value"
+        :error-flash="studyEngine.errorFlash.value"
+      />
+      <QuizArena
+        v-else-if="studyEngine"
+        :word="studyEngine.currentWord.value"
+        :options="studyEngine.quiz.value?.options ?? []"
+        :correct="studyEngine.quiz.value?.correct ?? 0"
+        :picked="studyEngine.quiz.value?.picked ?? -1"
+        :error-flash="studyEngine.errorFlash.value"
+        @pick="studyEngine.pickOption"
+      />
 
       <CountdownOverlay
         v-if="engine.status.value === 'countdown'"
@@ -96,6 +124,7 @@ function exitGame() {
         :base="engine.lastClear.base"
         :time-bonus="engine.lastClear.timeBonus"
         :total="engine.hud.score"
+        :missed="studyEngine?.missedWords.value"
       />
 
       <!-- 暂停 -->

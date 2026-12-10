@@ -10,6 +10,20 @@ const emit = defineEmits<{ start: [level: number]; back: [] }>()
 const TOTAL = 12
 const COLS = 6
 
+const MODE_LABEL: Record<GameMode, string> = {
+  word: '单词闯关',
+  study: '背单词',
+  shooting: '射击闯关',
+}
+const MODE_UNIT: Record<GameMode, string> = {
+  word: '词',
+  study: '词',
+  shooting: '舰',
+}
+const themeClass = computed(() =>
+  props.mode === 'word' ? 'is-word' : props.mode === 'study' ? 'is-study' : 'is-shooting',
+)
+
 const cfgs = Array.from({ length: TOTAL }, (_, i) => getLevelConfig(i + 1))
 const bestLevel = computed(() => getBest(props.mode).level)
 // 默认停在历史最高到达的关卡（首次玩则第 1 关）
@@ -54,10 +68,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="level-select" :class="mode === 'word' ? 'is-word' : 'is-shooting'">
+  <div class="level-select" :class="themeClass">
     <header class="ls-head">
       <div class="ls-tag">LEVEL SELECT</div>
-      <h1 class="ls-title">{{ mode === 'word' ? '单词闯关' : '射击闯关' }} · 选择起始关卡</h1>
+      <h1 class="ls-title">{{ MODE_LABEL[mode] }} · 选择起始关卡</h1>
       <p class="ls-sub">从所选关直接开局，得分从零累计 · 历史最高到达 LV.{{ bestLevel || '—' }}</p>
     </header>
 
@@ -74,7 +88,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         @click="emit('start', cfg.level)"
       >
         <span class="ls-num hud-num">{{ cfg.level }}</span>
-        <span class="ls-meta">{{ cfg.quota }} {{ mode === 'word' ? '词' : '舰' }} · {{ cfg.timeLimit }}s</span>
+        <span class="ls-meta">{{ cfg.quota }} {{ MODE_UNIT[mode] }} · {{ cfg.timeLimit }}s</span>
         <span class="ls-meta dim">{{ cfg.wordLenMin }}-{{ cfg.wordLenMax }} 字母</span>
         <span v-if="bestLevel >= cfg.level" class="ls-star" aria-hidden="true">★</span>
       </button>
@@ -83,7 +97,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <div class="panel ls-detail">
       <div class="ls-detail-label">LV.{{ selected }} 难度参数</div>
       <div class="ls-detail-row">
-        <span>配额 {{ cfgs[selected - 1].quota }} {{ mode === 'word' ? '词' : '舰' }}</span>
+        <span>配额 {{ cfgs[selected - 1].quota }} {{ MODE_UNIT[mode] }}</span>
         <span>时限 {{ cfgs[selected - 1].timeLimit }}s</span>
         <span>词长 {{ cfgs[selected - 1].wordLenMin }}-{{ cfgs[selected - 1].wordLenMax }}</span>
         <template v-if="mode === 'shooting'">
@@ -139,6 +153,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   color: var(--magenta);
   text-shadow: 0 0 14px rgba(255, 45, 120, 0.6);
 }
+.is-study .ls-title {
+  color: var(--amber);
+  text-shadow: 0 0 14px rgba(255, 184, 0, 0.6);
+}
 .ls-sub {
   margin-top: 10px;
   font-size: 12px;
@@ -180,6 +198,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   box-shadow: 0 0 24px rgba(255, 45, 120, 0.25), inset 0 0 20px rgba(255, 45, 120, 0.06);
   transform: translateY(-4px);
 }
+.is-study .ls-cell.selected {
+  border-color: rgba(255, 184, 0, 0.55);
+  box-shadow: 0 0 24px rgba(255, 184, 0, 0.25), inset 0 0 20px rgba(255, 184, 0, 0.06);
+  transform: translateY(-4px);
+}
 .ls-cell:focus-visible {
   outline: none;
 }
@@ -198,6 +221,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .is-shooting .ls-cell.selected .ls-num {
   color: var(--magenta);
   text-shadow: 0 0 10px rgba(255, 45, 120, 0.7);
+}
+.is-study .ls-cell.selected .ls-num {
+  color: var(--amber);
+  text-shadow: 0 0 10px rgba(255, 184, 0, 0.7);
 }
 
 .ls-meta {

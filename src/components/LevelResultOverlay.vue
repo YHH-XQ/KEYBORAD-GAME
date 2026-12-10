@@ -1,15 +1,22 @@
 <script setup lang="ts">
+import type { StudyMissed } from '../types'
+
 defineProps<{
   level: number
   base: number
   timeBonus: number
   total: number
+  /** 背单词模式：本局错词（word + 释义） */
+  missed?: StudyMissed[]
 }>()
+
+/** 面板最多展示的错词条数 */
+const MISSED_MAX = 4
 </script>
 
 <template>
   <div class="overlay">
-    <div class="panel lr">
+    <div class="panel lr" :class="{ wide: missed && missed.length }">
       <div class="lr-title">LEVEL {{ level }} CLEAR</div>
       <div class="lr-sub">第 {{ level }} 关通过</div>
 
@@ -25,6 +32,14 @@ defineProps<{
         <div class="lr-row lr-total">
           <span>总分</span>
           <span class="hud-num lr-val">{{ total.toLocaleString() }}</span>
+        </div>
+      </div>
+
+      <div v-if="missed && missed.length" class="lr-missed">
+        <div class="lr-missed-title">错词回顾（{{ missed.length }}）</div>
+        <div v-for="m in missed.slice(-MISSED_MAX)" :key="m.word" class="lr-missed-row">
+          <span class="lr-missed-word">{{ m.word }}</span>
+          <span class="lr-missed-meaning">{{ m.meaning }}</span>
         </div>
       </div>
 
@@ -50,6 +65,39 @@ defineProps<{
   padding: 34px 36px 28px;
   text-align: center;
   animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.lr.wide {
+  width: min(480px, 92%);
+}
+
+/* 错词回顾 */
+.lr-missed {
+  margin: 0 0 18px;
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+}
+.lr-missed-title {
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  color: var(--err);
+  margin-bottom: 10px;
+}
+.lr-missed-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 13px;
+  padding: 3px 4px;
+}
+.lr-missed-word {
+  color: var(--text);
+  font-size: 14px;
+}
+.lr-missed-meaning {
+  color: var(--dim);
+  font-size: 12px;
+  text-align: right;
 }
 
 .lr-title {

@@ -10,6 +10,12 @@ defineProps<{
 
 const emit = defineEmits<{ replay: []; home: [] }>()
 
+const MODE_LABEL: Record<GameMode, string> = {
+  word: '单词闯关',
+  study: '背单词',
+  shooting: '射击闯关',
+}
+
 // Enter = 再来一局
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter') emit('replay')
@@ -21,7 +27,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 <template>
   <div class="result">
     <div class="r-head" :class="{ record: isBest }">
-      <div class="r-tag">GAME OVER · {{ mode === 'word' ? '单词闯关' : '射击闯关' }}</div>
+      <div class="r-tag">GAME OVER · {{ MODE_LABEL[mode] }}</div>
       <h2 class="r-title">{{ isBest ? 'NEW RECORD!' : '任务结束' }}</h2>
       <p class="r-reason">止步第 {{ record.level }} 关</p>
     </div>

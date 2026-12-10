@@ -5,7 +5,7 @@ import EnemyShip from './EnemyShip.vue'
 
 type ShootingEngine = ReturnType<typeof useShootingMode>
 
-const props = defineProps<{ engine: ShootingEngine }>()
+const props = defineProps<{ engine: ShootingEngine; lockedMeaning?: string }>()
 
 const containerEl = ref<HTMLElement | null>(null)
 const shaking = ref(false)
@@ -61,6 +61,9 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
 
     <!-- 击杀线 -->
     <div class="kill-line" title=""></div>
+
+    <!-- 锁定目标的中文释义 -->
+    <div v-if="lockedMeaning" class="locked-meaning">{{ lockedMeaning }}</div>
 
     <!-- 敌人 -->
     <EnemyShip
@@ -143,6 +146,21 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
   bottom: 104px;
   border-top: 1px dashed rgba(255, 45, 120, 0.35);
   pointer-events: none;
+}
+
+/* 锁定目标释义（击杀线上方） */
+.locked-meaning {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  transform: translateX(-50%);
+  max-width: 70%;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  text-shadow: 0 0 12px rgba(255, 184, 0, 0.35);
+  pointer-events: none;
+  z-index: 7;
 }
 
 /* 激光 */

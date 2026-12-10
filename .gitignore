@@ -10,3 +10,6 @@ server/data/
 .codeartsdoer/
 .zcode/
 .merkle-snapshot.json
+
+# 内部计划文档（不入库）
+PLAN-*.md

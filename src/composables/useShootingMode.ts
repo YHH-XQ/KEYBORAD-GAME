@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import type { Enemy, ModeEngine } from '../types'
-import { pickDistinctWord } from '../data/words'
+import { pickDistinctWord, meaningOf } from '../data/words'
 import { createEngineBase } from './engineBase'
 import { computeWordPoints } from './useScore'
 import { sfx } from './useAudio'
@@ -34,6 +34,8 @@ export function useShootingMode(): ModeEngine & {
   errorFlash: Ref<number>
   /** 最近一次按错的键 */
   wrongKey: Ref<string>
+  /** 当前锁定目标的中文释义（未锁定为 ''） */
+  lockedMeaning: ComputedRef<string>
   countdownLeft: Ref<number>
   lastClear: { level: number; base: number; timeBonus: number }
   setArenaSize: (w: number, h: number) => void
@@ -73,6 +75,13 @@ export function useShootingMode(): ModeEngine & {
     const snapshot = enemiesSnapshot.value
     const locked = snapshot.find((e) => e.id === lockedId)
     return locked ? locked.word[locked.typed] ?? '' : ''
+  })
+
+  /** 当前锁定目标的中文释义（未锁定为 ''；锁定变化伴随快照替换，computed 会重算） */
+  const lockedMeaning: ComputedRef<string> = computed(() => {
+    const snapshot = enemiesSnapshot.value
+    const locked = snapshot.find((e) => e.id === lockedId)
+    return locked ? meaningOf(locked.word) : ''
   })
 
   function setArenaSize(w: number, h: number) {
@@ -281,6 +290,7 @@ export function useShootingMode(): ModeEngine & {
     status: base.status,
     hud: base.hud,
     nextKey,
+    lockedMeaning,
     start,
     handleKey,
     tick: (dt: number) => {

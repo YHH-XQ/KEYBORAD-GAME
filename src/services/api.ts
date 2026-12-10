@@ -73,6 +73,7 @@ function normState(s: Partial<UserState> | undefined): UserState {
   return {
     best: {
       word: normRecord(best?.word),
+      study: normRecord(best?.study),
       shooting: normRecord(best?.shooting),
     },
     settings: {

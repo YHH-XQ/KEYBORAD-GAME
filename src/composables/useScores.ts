@@ -14,11 +14,18 @@ import { currentUser, offline } from './useAuth'
 
 const bests = reactive<Record<GameMode, BestRecord>>({
   word: { ...EMPTY_BEST },
+  study: { ...EMPTY_BEST },
   shooting: { ...EMPTY_BEST },
 })
 
+const STORAGE_KEY: Record<GameMode, string> = {
+  word: 'best.word',
+  study: 'best.study',
+  shooting: 'best.shooting',
+}
+
 function keyFor(mode: GameMode) {
-  return mode === 'word' ? 'best.word' : 'best.shooting'
+  return STORAGE_KEY[mode]
 }
 
 export function getBest(mode: GameMode): BestRecord {
@@ -28,14 +35,17 @@ export function getBest(mode: GameMode): BestRecord {
 /** 离线降级：从 localStorage 恢复（兼容旧版本数据） */
 export function loadLocalScores(): void {
   bests.word = loadJSON<BestRecord>(keyFor('word'), { ...EMPTY_BEST })
+  bests.study = loadJSON<BestRecord>(keyFor('study'), { ...EMPTY_BEST })
   bests.shooting = loadJSON<BestRecord>(keyFor('shooting'), { ...EMPTY_BEST })
 }
 
 /** 登录后：用服务端档案覆盖内存与本地缓存 */
 export function hydrateScores(best: Record<GameMode, BestRecord>): void {
   bests.word = { ...EMPTY_BEST, ...best.word }
+  bests.study = { ...EMPTY_BEST, ...best.study }
   bests.shooting = { ...EMPTY_BEST, ...best.shooting }
   saveJSON(keyFor('word'), bests.word)
+  saveJSON(keyFor('study'), bests.study)
   saveJSON(keyFor('shooting'), bests.shooting)
 }
 
