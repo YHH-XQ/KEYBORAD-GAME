@@ -10,7 +10,7 @@ interface LevelRow {
   maxEnemies: number
 }
 
-/** 1~12 级难度表，两模式共用核心（配额/词长/时限），射击模式附加生成参数 */
+/** 1~12 级难度表，各模式共用核心（配额/词长/时限），射击模式附加生成参数 */
 const LEVEL_TABLE: LevelRow[] = [
   { quota: 5,  wordLenMin: 3, wordLenMax: 4,  timeLimit: 60, spawnInterval: 3.0, enemySpeed: 30,  maxEnemies: 3 },
   { quota: 8,  wordLenMin: 3, wordLenMax: 5,  timeLimit: 60, spawnInterval: 2.8, enemySpeed: 35,  maxEnemies: 4 },

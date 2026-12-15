@@ -13,6 +13,7 @@ const emit = defineEmits<{ replay: []; home: [] }>()
 const MODE_LABEL: Record<GameMode, string> = {
   word: '单词闯关',
   study: '背单词',
+  meaning: '英译中',
   shooting: '射击闯关',
 }
 
@@ -66,8 +67,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   gap: 34px;
   padding: 24px;
+  overflow-y: auto;
 }
 
 .r-head {
@@ -147,5 +150,82 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 @keyframes record-pulse {
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.35); }
+}
+
+@media (pointer: coarse) {
+  /* 触屏没有物理 Enter，去掉按键提示 */
+  .r-key {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .result {
+    justify-content: flex-start;
+    gap: 20px;
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+      max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .r-title {
+    font-size: clamp(26px, 8vw, 40px);
+  }
+  .r-board {
+    width: 100%;
+    padding: 18px 16px;
+  }
+  .r-score {
+    font-size: clamp(36px, 12vw, 56px);
+  }
+  .r-stats {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .r-stat-val {
+    font-size: 22px;
+  }
+  .r-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .r-actions .btn-neon {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 560px) {
+  .result {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  }
+  .r-title {
+    margin-top: 4px;
+    font-size: clamp(22px, 4vw, 34px);
+  }
+  .r-reason {
+    margin-top: 4px;
+  }
+  .r-board {
+    padding: 10px 14px;
+  }
+  .r-score {
+    font-size: 34px;
+  }
+  .r-stats {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .r-actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .r-actions .btn-neon {
+    width: auto;
+    min-height: 36px;
+    padding: 0.5em 1.1em;
+  }
 }
 </style>

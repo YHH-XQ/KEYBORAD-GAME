@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue'
 import type { Settings } from '../types'
 import { loadJSON, saveJSON } from './useStorage'
 import { pushSettings } from '../services/api'
-import { currentUser, offline } from './useAuth'
+import { authToken, currentUser, offline } from './useAuth'
 
 const DEFAULTS: Settings = { soundOn: true, keyboardOn: true }
 
@@ -32,8 +32,10 @@ watch(
   (s) => {
     if (hydrating) return
     saveJSON('settings', s)
-    if (offline.value || !currentUser.value) return
-    pushSettings(currentUser.value.id, s).catch((err) => {
+    const user = currentUser.value
+    const token = authToken.value
+    if (offline.value || !user || !token) return
+    pushSettings(user.id, s, token).catch((err) => {
       console.warn('[settings] 同步设置失败（本地已保存）', err)
     })
   },

@@ -1,14 +1,17 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import type { LevelConfig, ModeEngine } from '../types'
-import { pickWord, getRandomWords, meaningOf } from '../data/words'
+import type { LevelConfig, ModeEngine, WordSource } from '../types'
+import { pickAnyWord, getRandomWordsFrom, meaningOf } from '../data/words'
 import { createEngineBase } from './engineBase'
 import { computeWordPoints } from './useScore'
 import { sfx } from './useAudio'
+import { sourceWordPool } from './useWordSource'
+import { recordReview } from './useMemory'
 
 /**
  * 单词闯关引擎：逐字母输入当前单词，配额 + 总时限。
+ * @param source 出题词源（全库 / 收藏 / 待复习）
  */
-export function useWordMode(): ModeEngine & {
+export function useWordMode(source: WordSource = 'all'): ModeEngine & {
   currentWord: Ref<string>
   typedLen: Ref<number>
   /** 当前单词的中文释义 */
@@ -30,6 +33,8 @@ export function useWordMode(): ModeEngine & {
   const wrongKey = ref('')
   const preview = ref<string[]>([])
   const recent = new Set<string>()
+  /** 本关词源候选池（null = 全库） */
+  let levelPool: string[] | null = null
 
   let mistakesInWord = 0
   /** 单词完成后的短暂展示（秒），<0 表示无 */
@@ -42,16 +47,18 @@ export function useWordMode(): ModeEngine & {
   const currentMeaning: ComputedRef<string> = computed(() => meaningOf(currentWord.value))
 
   function fillQueue(cfg: LevelConfig) {
-    preview.value = getRandomWords(3, cfg.wordLenMin, cfg.wordLenMax, recent)
-    currentWord.value = pickWord(cfg.wordLenMin, cfg.wordLenMax, recent)
+    levelPool = sourceWordPool(source, cfg.wordLenMin, cfg.wordLenMax)
+    preview.value = getRandomWordsFrom(3, levelPool, cfg.wordLenMin, cfg.wordLenMax, recent)
+    currentWord.value = pickAnyWord(levelPool, cfg.wordLenMin, cfg.wordLenMax, recent)
     typedLen.value = 0
     mistakesInWord = 0
   }
 
   function nextWord() {
     const cfg = base.levelConfig.value
-    currentWord.value = preview.value.shift() ?? pickWord(cfg.wordLenMin, cfg.wordLenMax, recent)
-    preview.value.push(pickWord(cfg.wordLenMin, cfg.wordLenMax, recent))
+    currentWord.value =
+      preview.value.shift() ?? pickAnyWord(levelPool, cfg.wordLenMin, cfg.wordLenMax, recent)
+    preview.value.push(pickAnyWord(levelPool, cfg.wordLenMin, cfg.wordLenMax, recent))
     typedLen.value = 0
     mistakesInWord = 0
   }
@@ -88,6 +95,8 @@ export function useWordMode(): ModeEngine & {
         const pts = computeWordPoints(currentWord.value, mistakesInWord, base.hud.combo)
         base.addScore(pts)
         base.hud.quotaDone++
+        // 顺带更新艾宾浩斯记忆（无错 = 记住，有错 = 回到 5 分钟后重学）
+        recordReview(currentWord.value, currentMeaning.value, mistakesInWord === 0)
         sfx.wordDone()
         wordDoneDelay = 0.25
         if (base.hud.quotaDone >= base.hud.quotaTotal) {

@@ -1,11 +1,22 @@
+<script setup lang="ts">
+defineProps<{ error?: string }>()
+const emit = defineEmits<{ retry: [] }>()
+</script>
+
 <template>
   <div class="boot">
     <div class="boot-tag">NEON TYPING ARCADE</div>
-    <div class="boot-line">
-      <span class="boot-prompt">C:\&gt;</span> SYSTEM BOOT
-      <span class="boot-dots"><i>.</i><i>.</i><i>.</i></span>
-    </div>
-    <div class="boot-sub">连接玩家档案服务</div>
+    <template v-if="error">
+      <div class="boot-line boot-err"><span class="boot-prompt">!</span> {{ error }}</div>
+      <button class="btn-neon boot-retry" type="button" @click="emit('retry')">重 试</button>
+    </template>
+    <template v-else>
+      <div class="boot-line">
+        <span class="boot-prompt">C:\&gt;</span> SYSTEM BOOT
+        <span class="boot-dots"><i>.</i><i>.</i><i>.</i></span>
+      </div>
+      <div class="boot-sub">连接玩家档案与词库数据</div>
+    </template>
   </div>
 </template>
 
@@ -17,6 +28,8 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
+  padding: 20px;
+  text-align: center;
 }
 
 .boot-tag {
@@ -38,6 +51,16 @@
   color: var(--ok);
 }
 
+.boot-err {
+  max-width: min(460px, 90vw);
+  font-size: 13px;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+}
+.boot-err .boot-prompt {
+  color: var(--err);
+}
+
 .boot-dots i {
   font-style: normal;
   color: var(--cyan);
@@ -54,5 +77,10 @@
   font-size: 11px;
   letter-spacing: 0.4em;
   color: var(--dim);
+}
+
+.boot-retry {
+  margin-top: 4px;
+  min-height: 44px;
 }
 </style>

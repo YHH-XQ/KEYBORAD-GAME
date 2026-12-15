@@ -28,8 +28,8 @@ const emit = defineEmits<{ close: [] }>()
 
       <label class="setting-row">
         <span class="setting-info">
-          <span class="setting-name">虚拟键盘提示</span>
-          <span class="setting-desc">屏幕键盘高亮下一个要按的按键</span>
+          <span class="setting-name">虚拟键盘</span>
+          <span class="setting-desc">显示屏幕键盘并高亮下一个按键；手机端关闭后需外接键盘才能输入</span>
         </span>
         <button
           class="toggle"
@@ -57,11 +57,15 @@ const emit = defineEmits<{ close: [] }>()
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
   backdrop-filter: blur(3px);
 }
 
 .modal {
   width: min(430px, 92vw);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   padding: 28px 28px 24px;
 }
 
@@ -110,6 +114,12 @@ const emit = defineEmits<{ close: [] }>()
   flex-shrink: 0;
   transition: background 0.18s, box-shadow 0.18s;
 }
+/* 扩大拨钮的触控热区（视觉尺寸不变） */
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
 .toggle-knob {
   position: absolute;
   top: 3px;
@@ -147,5 +157,26 @@ const emit = defineEmits<{ close: [] }>()
   margin-top: 22px;
   width: 100%;
   font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .modal-mask {
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+  .modal {
+    width: 100%;
+    padding: 20px 16px 16px;
+  }
+  .modal-title {
+    margin-bottom: 12px;
+  }
+  .setting-row {
+    padding: 12px 2px;
+  }
+  .modal-close {
+    min-height: 44px;
+    margin-top: 16px;
+  }
 }
 </style>

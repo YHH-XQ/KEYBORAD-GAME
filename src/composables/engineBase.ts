@@ -6,7 +6,7 @@ import { accuracyOf, createTypingStats, wpmOf, type TypingStats } from './useTyp
 import { sfx } from './useAudio'
 
 /**
- * 两模式引擎共享的关卡流程基座：
+ * 各模式引擎共享的关卡流程基座：
  * 倒计时 → 进行中（计时/WPM 采样）→ 过关（时间奖励）→ 下一关 / 结束。
  * 模式引擎通过 hooks 注入 onLevelStart / onTickPlaying。
  */

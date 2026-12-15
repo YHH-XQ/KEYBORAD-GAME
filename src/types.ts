@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-export type GameMode = 'word' | 'study' | 'shooting'
+export type GameMode = 'word' | 'study' | 'meaning' | 'shooting'
 
 /** 背单词玩法：默写 / 抄写 / 选择 */
 export type StudyStyle = 'dictation' | 'copy' | 'quiz'
@@ -9,6 +9,31 @@ export type StudyStyle = 'dictation' | 'copy' | 'quiz'
 export interface StudyMissed {
   word: string
   meaning: string
+}
+
+/** 出题词源：全库 / 我的收藏 / 艾宾浩斯待复习 */
+export type WordSource = 'all' | 'favorites' | 'review'
+
+/** 收藏单词 */
+export interface FavoriteWord {
+  word: string
+  meaning: string
+  /** ISO 时间 */
+  addedAt: string
+}
+
+/** 艾宾浩斯记忆条目（每个词一条） */
+export interface MemoryEntry {
+  word: string
+  meaning: string
+  /** 连续答对次数（0 = 刚遗忘/重新开始） */
+  stage: number
+  /** 下次复习时间（ISO） */
+  dueAt: string
+  /** 最近一次复习时间（ISO） */
+  lastReview: string
+  /** 累计答错次数 */
+  lapses: number
 }
 
 export type GameStatus = 'countdown' | 'playing' | 'paused' | 'levelClear' | 'gameOver'

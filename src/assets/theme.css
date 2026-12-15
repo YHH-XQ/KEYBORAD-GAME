@@ -23,6 +23,12 @@
   --font-mono: 'Share Tech Mono', ui-monospace, Consolas, monospace;
 }
 
+/* 防止 iOS 横竖屏切换时自动放大字号 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -33,6 +39,10 @@ html,
 body,
 #app {
   height: 100%;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
 }
 
 body {
@@ -43,8 +53,17 @@ body {
   color: var(--text);
   font-family: var(--font-mono);
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
+}
+
+button,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ---------- global CRT overlays ---------- */
@@ -160,4 +179,50 @@ body {
 
 ::selection {
   background: rgba(0, 240, 255, 0.3);
+}
+
+/* 输入框需要允许文本选择/光标定位（body 的 user-select:none 会被继承） */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------- 触屏 / 移动端全局兜底 ---------- */
+
+/* 触屏没有真正的 hover：点击后 :hover 会“粘住”，只重置最明显的位移效果 */
+@media (hover: none) {
+  .mode-card:hover,
+  .ls-cell:hover,
+  .ss-card:hover,
+  .option:hover,
+  .gate-user:hover {
+    transform: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn-neon:hover,
+  .btn-neon:focus-visible {
+    transform: none;
+  }
+  /* 触屏主操作按钮保证 44px 最小触控高度 */
+  .btn-neon {
+    min-height: 44px;
+  }
+}
+
+/* 低端手机 / 系统偏好：关闭装饰性动画，保留状态变化 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .stars-far,
+  .stars-near {
+    animation: none !important;
+  }
 }

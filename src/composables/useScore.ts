@@ -1,5 +1,5 @@
 /**
- * 计分与连击（纯逻辑，两模式共用）
+ * 计分与连击（各模式共用）
  */
 
 export function multiplierFor(combo: number): number {

@@ -1,8 +1,9 @@
 import { computed, ref, type ComputedRef } from 'vue'
-import type { StudyMissed, StudyStyle } from '../types'
-import { pickWord, meaningOf } from '../data/words'
-import { VOCAB } from '../data/cet6-words'
+import type { StudyMissed, StudyStyle, WordSource } from '../types'
+import { pickAnyWord, meaningOf, buildMeaningOptions } from '../data/words'
 import { sfx } from './useAudio'
+import { sourceWordPool } from './useWordSource'
+import { recordReview } from './useMemory'
 
 /**
  * 背单词自由练习引擎：无时限、无计分、无纪录，循环出词。
@@ -10,7 +11,7 @@ import { sfx } from './useAudio'
  * 只记完成数与错词本；由 FreeStudyScreen 驱动。
  */
 
-export function useStudyFree(style: StudyStyle) {
+export function useStudyFree(style: StudyStyle, source: WordSource = 'all') {
   const current = ref({ word: '', meaning: '' })
   const typedLen = ref(0)
   const reveal = ref(1)
@@ -20,6 +21,8 @@ export function useStudyFree(style: StudyStyle) {
   const missedWords = ref<StudyMissed[]>([])
   const missedSeen = new Set<string>()
   const recent = new Set<string>()
+  /** 本次练习的词源候选池（null = 全库） */
+  let levelPool: string[] | null = null
   /** 已完成词数 */
   const done = ref(0)
   const queue = ref<{ word: string; meaning: string }[]>([])
@@ -38,22 +41,16 @@ export function useStudyFree(style: StudyStyle) {
   })
 
   function takeWord(): { word: string; meaning: string } {
-    // 自由练习统一出 3~8 字母词，难度适中
-    const w = pickWord(3, 8, recent)
+    // 自由练习统一出 3~8 字母词，难度适中；每次取词都按当前词源刷新候选池，
+    // 顶栏切换词源 / 新收藏的词会在后续出词中生效。
+    levelPool = sourceWordPool(source, 3, 8)
+    const w = pickAnyWord(levelPool, 3, 8, recent)
     return { word: w, meaning: meaningOf(w) }
   }
 
   function makeQuiz(): void {
     const item = takeWord()
-    const options = [item.meaning]
-    for (let guard = 0; options.length < 4 && guard < 200; guard++) {
-      const m = meaningOf(VOCAB[Math.floor(Math.random() * VOCAB.length)].word)
-      if (m && !options.includes(m)) options.push(m)
-    }
-    for (let i = options.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[options[i], options[j]] = [options[j], options[i]]
-    }
+    const options = buildMeaningOptions(item.meaning)
     quiz.value = { options, correct: options.indexOf(item.meaning), picked: -1 }
     current.value = item
     typedLen.value = 0
@@ -79,6 +76,7 @@ export function useStudyFree(style: StudyStyle) {
     missedSeen.clear()
     missedWords.value = []
     done.value = 0
+    levelPool = sourceWordPool(source, 3, 8)
     if (style === 'quiz') {
       makeQuiz()
       return
@@ -92,6 +90,7 @@ export function useStudyFree(style: StudyStyle) {
 
   function completeWord(): void {
     if (mistakesInWord > 0) addMissed(current.value)
+    recordReview(current.value.word, current.value.meaning, mistakesInWord === 0)
     done.value++
     sfx.wordDone()
     wordDoneDelay = 0.3
@@ -102,12 +101,14 @@ export function useStudyFree(style: StudyStyle) {
     if (!q || q.picked !== -1 || wordDoneDelay >= 0) return
     q.picked = i
     if (i === q.correct) {
+      recordReview(current.value.word, current.value.meaning, true)
       done.value++
       sfx.wordDone()
       wordDoneDelay = 0.4
     } else {
       errorFlash.value++
       addMissed(current.value)
+      recordReview(current.value.word, current.value.meaning, false)
       wordDoneDelay = 0.6
     }
   }

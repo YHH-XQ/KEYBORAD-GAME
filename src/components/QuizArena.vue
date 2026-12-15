@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue'
 import { ensurePhrases, phrasesOf } from '../services/phrases'
+import { phoneticOf } from '../data/words'
 
 const props = defineProps<{
   /** 题目单词 */
@@ -12,9 +13,11 @@ const props = defineProps<{
   /** 已选项下标（-1 = 未作答） */
   picked: number
   errorFlash?: number
+  /** 当前单词是否已收藏 */
+  favorited?: boolean
 }>()
 
-const emit = defineEmits<{ pick: [i: number] }>()
+const emit = defineEmits<{ pick: [i: number]; toggleFavorite: [] }>()
 
 // 答错时题目抖动
 const shakeClass = ref(0)
@@ -27,13 +30,28 @@ watch(
 onMounted(() => void ensurePhrases())
 const phrases = computed(() => phrasesOf(props.word).slice(0, 2))
 
-/** 例句默认收起，点击揭示，切题自动收起 */
+// ECDICT 音标；有例句时随例句展开显示，无例句时由按钮单独揭示
+const phonetic = computed(() => phoneticOf(props.word))
+
+/** 例句 / 音标默认收起，切题自动收起 */
 const showPhrases = ref(false)
+const showPhonetic = ref(false)
 watch(
   () => props.word,
-  () => (showPhrases.value = false),
+  () => {
+    showPhrases.value = false
+    showPhonetic.value = false
+  },
 )
 const togglePhrases = () => (showPhrases.value = !showPhrases.value)
+const togglePhonetic = () => (showPhonetic.value = !showPhonetic.value)
+
+/** 供屏幕快捷键调用：优先展开例句，无例句时展开音标 */
+function toggleReveal() {
+  if (phrases.value.length) togglePhrases()
+  else if (phonetic.value) togglePhonetic()
+}
+defineExpose({ toggleReveal })
 
 function optionClass(i: number): string {
   if (props.picked === -1) return ''
@@ -51,7 +69,19 @@ function optionClass(i: number): string {
 
       <div class="prompt-holder">
         <span class="prompt-tag">选出正确释义</span>
-        <div class="prompt-word">{{ word }}</div>
+        <div class="prompt-row">
+          <div class="prompt-word" :style="'--len:' + word.length">{{ word }}</div>
+          <button
+            class="fav-btn"
+            :class="{ on: favorited }"
+            type="button"
+            :title="favorited ? '取消收藏' : '收藏这个单词，可用于收藏词源'"
+            @mousedown.prevent
+            @click="emit('toggleFavorite')"
+          >
+            {{ favorited ? '★' : '☆' }}
+          </button>
+        </div>
       </div>
 
       <div class="options">
@@ -68,18 +98,35 @@ function optionClass(i: number): string {
         </button>
       </div>
 
-      <!-- 短语例句：默认收起，点击揭示，切题自动收起 -->
+      <!-- 有例句：展开例句时一并显示音标；无例句：单独按钮揭示音标 -->
       <button v-if="phrases.length" class="phrase-toggle" type="button" @click="togglePhrases">
         {{ showPhrases ? '收起例句 ▴' : '看例句 ▾' }}
       </button>
+      <button
+        v-else-if="phonetic"
+        class="phrase-toggle"
+        type="button"
+        @click="togglePhonetic"
+      >
+        {{ showPhonetic ? '收起音标 ▴' : '看音标 ▾' }}
+      </button>
       <div v-if="showPhrases && phrases.length" class="phrases">
+        <div v-if="phonetic" class="phrase-phonetic">{{ phonetic }}</div>
         <div v-for="p in phrases" :key="p.phrase" class="phrase-row">
           <span class="phrase-en">{{ p.phrase }}</span>
           <span class="phrase-cn">{{ p.translation }}</span>
         </div>
       </div>
+      <div v-else-if="showPhonetic && phonetic" class="phrase-phonetic standalone">
+        {{ phonetic }}
+      </div>
 
-      <div class="quiz-hint">按 <span class="foot-key">1-4</span> 或点击选择 · 答错将换题</div>
+      <div class="quiz-hint">
+        <span class="hint-touch">点击选项作答 · 答错将换题</span>
+        <span class="hint-kb"
+          >按 <span class="foot-key">1-4</span> 或点击选择 · 答错将换题</span
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -89,22 +136,25 @@ function optionClass(i: number): string {
   flex: 1;
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
   padding: 20px;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .arena-grid {
   position: relative;
   width: 100%;
   max-width: 760px;
-  height: 100%;
-  min-height: 260px;
+  height: auto;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 26px;
+  padding: 12px 0;
   animation: shake 0.25s ease;
 }
 
@@ -133,12 +183,39 @@ function optionClass(i: number): string {
   padding: 2px 10px 2px 14px;
   margin-bottom: 12px;
 }
+.prompt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
 .prompt-word {
   font-family: var(--font-mono);
   font-size: clamp(30px, 5vw, 48px);
   color: var(--cyan);
   text-shadow: 0 0 18px rgba(0, 240, 255, 0.5);
   letter-spacing: 0.1em;
+}
+.fav-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--dim);
+  font-size: 17px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.fav-btn:hover {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.5);
+}
+.fav-btn.on {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.55);
+  box-shadow: 0 0 14px rgba(255, 184, 0, 0.18);
 }
 
 .options {
@@ -215,6 +292,17 @@ function optionClass(i: number): string {
   opacity: 0.35;
 }
 
+/* 音标（随例句展开或按钮揭示） */
+.phrase-phonetic {
+  font-family: "Times New Roman", "Noto Sans IPA", "Segoe UI", serif;
+  font-size: 18px;
+  letter-spacing: 0.05em;
+  color: var(--cyan);
+  opacity: 0.9;
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.25);
+  text-align: center;
+}
+
 /* 例句揭示按钮 */
 .phrase-toggle {
   background: none;
@@ -263,10 +351,113 @@ function optionClass(i: number): string {
   letter-spacing: 0.2em;
   opacity: 0.8;
 }
+.hint-touch {
+  display: none;
+}
+/* 触屏没有 1-4 物理键，提示改为点击 */
+@media (hover: none) {
+  .hint-kb {
+    display: none;
+  }
+  .hint-touch {
+    display: inline;
+  }
+}
 .foot-key {
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 1px 6px;
   color: var(--amber);
+}
+
+@media (max-width: 600px) {
+  .arena {
+    padding: 10px;
+  }
+  .arena-grid {
+    gap: 14px;
+    padding: 6px 0;
+  }
+  /* 题面按词长缩放，长词不撑破屏宽 */
+  .prompt-word {
+    font-size: clamp(18px, calc(78vw / (var(--len) * 0.7)), 40px);
+  }
+  .options {
+    gap: 8px;
+  }
+  .option {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .phrase-row {
+    font-size: 12px;
+    gap: 4px 8px;
+  }
+  .phrase-en {
+    font-size: 13px;
+  }
+  .phrase-cn {
+    font-size: 12px;
+  }
+  .quiz-hint {
+    letter-spacing: 0.08em;
+    text-align: center;
+  }
+  /* 窄屏/手机同样不显示 1-4 物理键提示 */
+  .hint-kb {
+    display: none;
+  }
+  .hint-touch {
+    display: inline;
+  }
+}
+
+@media (max-width: 400px) {
+  .options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (pointer: coarse) {
+  .fav-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  .phrase-toggle {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+}
+
+@media (max-height: 560px) {
+  .arena {
+    padding: 6px 10px;
+  }
+  .arena-grid {
+    gap: 6px;
+    padding: 4px 0;
+  }
+  .prompt-tag {
+    margin-bottom: 4px;
+  }
+  .prompt-word {
+    font-size: clamp(16px, 4vw, 30px);
+  }
+  .option {
+    padding: 7px 10px;
+  }
+  .fav-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+  .phrase-toggle {
+    min-height: 30px;
+    padding: 2px 10px;
+  }
+  .quiz-hint {
+    display: none;
+  }
 }
 </style>

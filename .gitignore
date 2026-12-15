@@ -1,15 +1,37 @@
+# 依赖 / 构建产物 / 编译缓存
 node_modules/
 dist/
-*.local
-.DS_Store
-server/data/
+*.tsbuildinfo
+.vite/
 
-# IDE / 本地工具目录（不上传）
+# 本地环境变量与日志（勿上传）
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+
+# 系统 / 编辑器 / 本地工具目录（勿上传）
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
 .idea/
 .codegraph/
 .codeartsdoer/
 .zcode/
+.workbuddy/
 .merkle-snapshot.json
+
+# 本地数据（运行期 SQLite 数据库及旧 db.json 迁移备份，勿上传）
+server/data/
 
 # 内部计划文档（不入库）
 PLAN-*.md
+
+# ECDICT 原始数据（体积大，本地按需下载，不入库）
+scripts/data/ecdict.csv
+
+# 本地临时目录 / 文件
+.tmp-*
+*.local

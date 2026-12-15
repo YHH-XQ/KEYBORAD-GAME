@@ -10,6 +10,8 @@ defineProps<{
   missed?: StudyMissed[]
 }>()
 
+const emit = defineEmits<{ next: [] }>()
+
 /** 面板最多展示的错词条数 */
 const MISSED_MAX = 4
 </script>
@@ -43,7 +45,9 @@ const MISSED_MAX = 4
         </div>
       </div>
 
-      <div class="btn-neon lr-next">按 ENTER 继续 ▶</div>
+      <button class="btn-neon lr-next" type="button" @click="emit('next')">
+        点击 / 按 ENTER 继续 ▶
+      </button>
     </div>
   </div>
 </template>
@@ -56,18 +60,21 @@ const MISSED_MAX = 4
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 10px;
   background: rgba(4, 6, 13, 0.78);
   backdrop-filter: blur(2px);
 }
 
 .lr {
-  width: min(380px, 90%);
+  width: min(380px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
   padding: 34px 36px 28px;
   text-align: center;
   animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .lr.wide {
-  width: min(480px, 92%);
+  width: min(480px, 100%);
 }
 
 /* 错词回顾 */
@@ -148,8 +155,53 @@ const MISSED_MAX = 4
 }
 
 .lr-next {
+  width: 100%;
   margin-top: 4px;
   font-size: 12px;
+  cursor: pointer;
   animation: blink-caret 1.4s steps(1) infinite;
+}
+
+@media (max-width: 600px) {
+  .lr {
+    padding: 20px 16px 16px;
+  }
+  .lr-title {
+    font-size: 22px;
+    letter-spacing: 0.12em;
+  }
+  .lr-rows {
+    margin: 14px 0;
+    gap: 8px;
+  }
+  .lr-missed {
+    margin-bottom: 12px;
+    padding-top: 10px;
+  }
+  .lr-missed-row {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .lr-next {
+    min-height: 44px;
+  }
+}
+
+/* 横屏矮屏：去掉次要说明，优先保证「继续」可达 */
+@media (max-height: 560px) {
+  .lr {
+    padding: 12px 16px 10px;
+  }
+  .lr-sub,
+  .lr-missed-title {
+    display: none;
+  }
+  .lr-rows {
+    margin: 8px 0;
+    gap: 4px;
+  }
+  .lr-title {
+    font-size: 20px;
+  }
 }
 </style>

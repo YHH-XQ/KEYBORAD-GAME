@@ -49,6 +49,7 @@ onUnmounted(() => {
 }
 
 .enemy-label {
+  flex: none;
   padding: 2px 8px;
   background: rgba(4, 6, 13, 0.75);
   border-radius: 4px;

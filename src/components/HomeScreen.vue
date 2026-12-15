@@ -3,25 +3,30 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { GameMode } from '../types'
 import { getBest } from '../composables/useScores'
 import { currentUser, offline } from '../composables/useAuth'
+import { favorites } from '../composables/useFavorites'
+import { dueCount } from '../composables/useMemory'
 import SettingsModal from './SettingsModal.vue'
+import FavoritesPanel from './FavoritesPanel.vue'
 
 const emit = defineEmits<{ select: [mode: GameMode]; switchUser: [] }>()
 
 const showSettings = ref(false)
+const showFavorites = ref(false)
 
-// 卡片顺序与键盘选中：←/→ 在三张卡间循环，Enter 进入选中模式；鼠标 hover 同步
-const ORDER: GameMode[] = ['word', 'study', 'shooting']
+// 卡片顺序与键盘选中：←/→ 在四张卡间循环，Enter 进入选中模式；鼠标 hover 同步
+const ORDER: GameMode[] = ['word', 'study', 'meaning', 'shooting']
 const selectedIndex = ref(0)
 const selected = computed(() => ORDER[selectedIndex.value])
 
 const bests = computed(() => ({
   word: getBest('word'),
   study: getBest('study'),
+  meaning: getBest('meaning'),
   shooting: getBest('shooting'),
 }))
 
 function onKeydown(e: KeyboardEvent) {
-  if (showSettings.value) return
+  if (showSettings.value || showFavorites.value) return
   if (e.key === 'ArrowLeft') {
     selectedIndex.value = (selectedIndex.value + ORDER.length - 1) % ORDER.length
     e.preventDefault()
@@ -41,6 +46,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <div class="home">
+    <!-- 移动端顶部操作栏：设置/收藏/玩家入口从底部移上来 -->
+    <div class="mobile-bar">
+      <button class="btn-fav" title="查看收藏与记忆进度" @click="showFavorites = true">
+        ★ 收藏 <span class="btn-fav-count">{{ favorites.length }}</span>
+      </button>
+      <button
+        v-if="offline"
+        class="btn-user btn-user--off"
+        title="存储服务未连接，纪录仅保存在本浏览器"
+      >
+        ◉ 本地模式
+      </button>
+      <button
+        v-else-if="currentUser"
+        class="btn-user"
+        title="切换玩家档案"
+        @click="emit('switchUser')"
+      >
+        ◈ {{ currentUser.name }}
+      </button>
+      <button class="btn-settings" title="设置" @click="showSettings = true">⚙ 设置</button>
+    </div>
+
     <!-- 顶部标题 -->
     <header class="hero">
       <div class="hero-tag">INSERT COIN · READY</div>
@@ -98,8 +126,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </div>
         <h2 class="card-title">背 单 词</h2>
         <p class="card-desc">
-          默写 / 抄写 / 四选一三种玩法，<br />闯关计分或自由练习。
+          默写 / 抄写 / 四选一三种玩法，<br />艾宾浩斯记忆曲线安排复习。
         </p>
+        <div v-if="dueCount > 0" class="card-due">⏰ 待复习 {{ dueCount }} 词</div>
         <div class="card-best">
           <template v-if="bests.study.score > 0">
             <span class="best-label">最高纪录</span>
@@ -114,10 +143,38 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </button>
 
       <button
-        class="mode-card mode-shooting"
-        :class="{ selected: selected === 'shooting' }"
+        class="mode-card mode-meaning"
+        :class="{ selected: selected === 'meaning' }"
         @mouseenter="selectedIndex = 2"
         @focus="selectedIndex = 2"
+        @click="emit('select', 'meaning')"
+      >
+        <div class="card-glyph glyph-meaning">
+          <span class="gm-word">apple</span>
+          <span class="gm-badge">4 选 1</span>
+        </div>
+        <h2 class="card-title">英 译 中</h2>
+        <p class="card-desc">
+          屏幕显示英文单词，<br />从 4 个中文释义中选出正确的一项。
+        </p>
+        <div class="card-best">
+          <template v-if="bests.meaning.score > 0">
+            <span class="best-label">最高纪录</span>
+            <span class="best-val hud-num">{{ bests.meaning.score.toLocaleString() }}</span>
+            <span class="best-sub">LV.{{ bests.meaning.level }} · {{ bests.meaning.wpm }} WPM</span>
+          </template>
+          <template v-else>
+            <span class="best-empty">尚无纪录 — 虚位以待</span>
+          </template>
+        </div>
+        <div class="card-hint">按 ENTER 选关</div>
+      </button>
+
+      <button
+        class="mode-card mode-shooting"
+        :class="{ selected: selected === 'shooting' }"
+        @mouseenter="selectedIndex = 3"
+        @focus="selectedIndex = 3"
         @click="emit('select', 'shooting')"
       >
         <div class="card-glyph glyph-ship">
@@ -149,6 +206,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <span class="foot-key">ENTER</span> 选关 ·
       <span class="foot-key">ESC</span> 暂停 ·
       <span class="foot-key">A-Z</span> 输入 · 连击越高倍率越高 ×1 → ×4
+      <button class="btn-fav" title="查看收藏与记忆进度" @click="showFavorites = true">
+        ★ 收藏 <span class="btn-fav-count">{{ favorites.length }}</span>
+      </button>
       <button
         v-if="offline"
         class="btn-user btn-user--off"
@@ -168,19 +228,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     </footer>
 
     <SettingsModal v-if="showSettings" @close="showSettings = false" />
+    <FavoritesPanel v-if="showFavorites" @close="showFavorites = false" />
   </div>
 </template>
 
 <style scoped>
 .home {
   height: 100%;
+  width: 100%;
+  max-width: 100vw;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 42px;
   padding: 24px;
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+.mobile-bar {
+  display: none;
 }
 
 /* ---------- hero ---------- */
@@ -200,9 +268,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .title {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(34px, 6vw, 64px);
-  letter-spacing: 0.06em;
-  line-height: 1;
+  font-size: clamp(22px, 6.5vw, 64px);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
 }
 .t-neon {
   color: var(--cyan);
@@ -218,28 +290,30 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 .t-sep {
   color: var(--dim);
-  margin: 0 0.15em;
+  margin: 0 0.1em;
 }
 
 .subtitle {
   margin-top: 14px;
   color: var(--dim);
-  letter-spacing: 0.3em;
-  font-size: 13px;
+  letter-spacing: 0.15em;
+  font-size: clamp(10px, 3vw, 13px);
+  max-width: 100%;
 }
 
 /* ---------- mode cards ---------- */
 
 .modes {
-  display: flex;
-  gap: 28px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 258px));
+  width: 100%;
+  gap: 22px;
   justify-content: center;
 }
 
 .mode-card {
-  width: 320px;
-  padding: 30px 26px 22px;
+  width: 100%;
+  padding: 28px 22px 20px;
   text-align: center;
   cursor: pointer;
   background: var(--panel);
@@ -283,6 +357,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .mode-study.selected {
   border-color: rgba(255, 184, 0, 0.55);
   box-shadow: 0 0 30px rgba(255, 184, 0, 0.18), inset 0 0 30px rgba(255, 184, 0, 0.05);
+}
+.mode-meaning:hover,
+.mode-meaning:focus-visible,
+.mode-meaning.selected {
+  border-color: rgba(61, 255, 139, 0.5);
+  box-shadow: 0 0 30px rgba(61, 255, 139, 0.18), inset 0 0 30px rgba(61, 255, 139, 0.05);
 }
 
 .card-glyph {
@@ -368,6 +448,30 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .mode-study .card-title {
   color: var(--amber);
 }
+.mode-meaning .card-title {
+  color: var(--ok);
+}
+
+/* meaning glyph: English word + 「4 选 1」 badge */
+.glyph-meaning {
+  align-items: baseline;
+  gap: 10px;
+}
+.gm-word {
+  font-size: 25px;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+}
+.gm-badge {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--ok);
+  border: 1px solid rgba(61, 255, 139, 0.45);
+  border-radius: 4px;
+  padding: 2px 7px;
+  text-shadow: 0 0 8px rgba(61, 255, 139, 0.4);
+}
 
 /* study glyph: word → 中文 */
 .glyph-study {
@@ -394,6 +498,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   line-height: 1.8;
   color: var(--dim);
   margin-bottom: 18px;
+}
+
+.card-due {
+  display: inline-block;
+  margin: -6px 0 14px;
+  padding: 3px 10px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  border: 1px solid rgba(255, 184, 0, 0.4);
+  border-radius: 5px;
+  background: rgba(255, 184, 0, 0.06);
 }
 
 .card-best {
@@ -459,6 +575,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   font-size: 11px;
 }
 
+.btn-fav {
+  margin-left: 14px;
+  background: none;
+  border: 1px solid rgba(255, 184, 0, 0.35);
+  border-radius: 6px;
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.btn-fav:hover {
+  border-color: rgba(255, 184, 0, 0.6);
+  box-shadow: 0 0 14px rgba(255, 184, 0, 0.18);
+}
+.btn-fav-count {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
 .btn-settings {
   margin-left: 14px;
   background: none;
@@ -496,5 +633,136 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .btn-user--off {
   color: var(--dim);
   cursor: default;
+}
+
+/* 平板 / 小屏笔记本：四张卡 2×2 排布，避免 3+1 落单 */
+@media (min-width: 601px) and (max-width: 1120px) {
+  .modes {
+    grid-template-columns: repeat(2, minmax(0, 300px));
+  }
+}
+
+@media (max-width: 600px) {
+  .home {
+    gap: 20px;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+      max(16px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    justify-content: flex-start;
+  }
+  .mobile-bar {
+    display: flex;
+    width: 100%;
+    max-width: 520px;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mobile-bar .btn-fav,
+  .mobile-bar .btn-settings,
+  .mobile-bar .btn-user {
+    margin-left: 0;
+    font-size: 11px;
+    padding: 5px 10px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modes {
+    grid-template-columns: minmax(0, 340px);
+    justify-content: center;
+    gap: 12px;
+  }
+  .mode-card {
+    width: 100%;
+    padding: 20px 16px 16px;
+  }
+  .card-glyph {
+    height: 54px;
+  }
+  .card-desc {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  /* 手机没有物理键盘，底部按键提示和重复入口不再需要 */
+  .foot {
+    display: none;
+  }
+  /* 触屏/手机上不显示「按 ENTER」类提示 */
+  .card-hint {
+    display: none;
+  }
+}
+
+/* 触屏上没有物理键，不显示「按 ENTER」类提示 */
+@media (pointer: coarse) {
+  .card-hint {
+    display: none;
+  }
+}
+
+/* 横屏 / 矮屏：三张卡横排压扁，避免回到桌面布局导致整页放不下 */
+@media (max-height: 560px) {
+  .home {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px))
+      max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  .mobile-bar {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    gap: 8px;
+  }
+  .mobile-bar .btn-fav,
+  .mobile-bar .btn-settings,
+  .mobile-bar .btn-user {
+    margin-left: 0;
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+  .foot {
+    display: none;
+  }
+  .hero-tag,
+  .subtitle {
+    display: none;
+  }
+  .title {
+    font-size: clamp(18px, 3.2vw, 30px);
+  }
+  .modes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+  .mode-card {
+    width: min(190px, 22vw);
+    padding: 10px 8px;
+  }
+  .card-glyph {
+    height: 34px;
+    margin-bottom: 6px;
+  }
+  .card-title {
+    margin-bottom: 4px;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+  }
+  .gm-word {
+    font-size: 18px;
+  }
+  .gm-badge {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+  .card-desc,
+  .card-best,
+  .card-hint,
+  .card-due {
+    display: none;
+  }
 }
 </style>

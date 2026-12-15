@@ -78,6 +78,7 @@ watch(
 
 .hud-block {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -95,6 +96,9 @@ watch(
   font-size: 10px;
   letter-spacing: 0.3em;
   color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hud-label.low {
   color: var(--err);
@@ -149,6 +153,9 @@ watch(
 .quota-text {
   font-size: 11px;
   color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .quota-bar {
   height: 5px;
@@ -206,5 +213,64 @@ watch(
 @keyframes timer-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
+}
+
+@media (max-width: 600px) {
+  .hud {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .hud-score {
+    font-size: 22px;
+  }
+  .hud-label {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+  }
+  .hud-stats {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .combo-num {
+    font-size: 20px;
+  }
+}
+
+/* 横屏矮屏：HUD 压缩成单行信息密度，给舞台留高度 */
+@media (max-height: 560px) {
+  .hud {
+    gap: 10px;
+    padding: 5px 10px;
+    align-items: center;
+  }
+  .hud-block {
+    gap: 2px;
+  }
+  .hud-score {
+    font-size: 17px;
+  }
+  .hud-label {
+    font-size: 8px;
+    letter-spacing: 0.12em;
+  }
+  .timer-bar {
+    height: 6px;
+  }
+  .quota-bar {
+    height: 3px;
+  }
+  .hud-stats {
+    font-size: 9px;
+    gap: 4px;
+  }
+  .combo-num {
+    font-size: 15px;
+  }
+  .lives {
+    font-size: 13px;
+  }
+  .quota-text {
+    font-size: 9px;
+  }
 }
 </style>

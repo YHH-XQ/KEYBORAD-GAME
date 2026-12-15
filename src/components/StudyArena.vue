@@ -2,6 +2,7 @@
 import { computed, ref, watch, onMounted } from 'vue'
 import TypedWord from './TypedWord.vue'
 import { ensurePhrases, phrasesOf } from '../services/phrases'
+import { phoneticOf } from '../data/words'
 
 const props = defineProps<{
   /** dictation = 默写（字母槽），copy = 抄写（整词可见） */
@@ -11,9 +12,12 @@ const props = defineProps<{
   typedLen: number
   /** 默写模式可见的提示字母数 */
   reveal?: number
-  preview: string[]
   errorFlash?: number
+  /** 当前单词是否已收藏 */
+  favorited?: boolean
 }>()
+
+const emit = defineEmits<{ toggleFavorite: [] }>()
 
 // 错误时整体抖动
 const shakeClass = ref(0)
@@ -22,17 +26,32 @@ watch(
   () => shakeClass.value++,
 )
 
-// 短语例句（原始 CET6 数据按需加载；在 computed 中调用 phrasesOf 以跟踪加载完成）
+// 短语例句（当前词库短语数据按需加载；在 computed 中调用 phrasesOf 以跟踪加载完成）
 onMounted(() => void ensurePhrases())
 const phrases = computed(() => phrasesOf(props.word).slice(0, 2))
 
-/** 例句默认收起（直接显示会泄露默写答案），点击揭示，切词自动收起 */
+// ECDICT 音标；有例句时随例句展开显示，无例句时由按钮单独揭示
+const phonetic = computed(() => phoneticOf(props.word))
+
+/** 例句 / 音标默认收起（默写模式直接显示会泄露答案），切词自动收起 */
 const showPhrases = ref(false)
+const showPhonetic = ref(false)
 watch(
   () => props.word,
-  () => (showPhrases.value = false),
+  () => {
+    showPhrases.value = false
+    showPhonetic.value = false
+  },
 )
 const togglePhrases = () => (showPhrases.value = !showPhrases.value)
+const togglePhonetic = () => (showPhonetic.value = !showPhonetic.value)
+
+/** 供屏幕快捷键调用：优先展开例句，无例句时展开音标 */
+function toggleReveal() {
+  if (phrases.value.length) togglePhrases()
+  else if (phonetic.value) togglePhonetic()
+}
+defineExpose({ toggleReveal })
 
 const slots = computed(() => {
   const revealAt = props.reveal ?? props.word.length
@@ -56,7 +75,7 @@ const slots = computed(() => {
       </div>
 
       <!-- 默写字母槽 / 抄写整词 -->
-      <div class="word-holder">
+      <div class="word-holder" :style="'--len:' + slots.length">
         <template v-if="studyStyle === 'dictation'">
           <span
             v-for="(s, i) in slots"
@@ -68,27 +87,40 @@ const slots = computed(() => {
         <TypedWord v-else :word="word" :typed="typedLen" size="lg" />
       </div>
 
-      <!-- 短语例句：默认收起，点击揭示，切词自动收起 -->
+      <button
+        class="fav-btn"
+        :class="{ on: favorited }"
+        type="button"
+        :title="favorited ? '取消收藏' : '收藏这个单词，可用于收藏词源'"
+        @mousedown.prevent
+        @click="emit('toggleFavorite')"
+      >
+        {{ favorited ? '★ 已收藏' : '☆ 收藏' }}
+      </button>
+
+      <!-- 有例句：展开例句时一并显示音标；无例句：单独按钮揭示音标 -->
       <button v-if="phrases.length" class="phrase-toggle" type="button" @click="togglePhrases">
         {{ showPhrases ? '收起例句 ▴' : '看例句 ▾' }}
       </button>
+      <button
+        v-else-if="phonetic"
+        class="phrase-toggle"
+        type="button"
+        @click="togglePhonetic"
+      >
+        {{ showPhonetic ? '收起音标 ▴' : '看音标 ▾' }}
+      </button>
       <div v-if="showPhrases && phrases.length" class="phrases">
+        <div v-if="phonetic" class="phrase-phonetic">{{ phonetic }}</div>
         <div v-for="p in phrases" :key="p.phrase" class="phrase-row">
           <span class="phrase-en">{{ p.phrase }}</span>
           <span class="phrase-cn">{{ p.translation }}</span>
         </div>
       </div>
-
-      <!-- NEXT 预览 -->
-      <div class="preview">
-        <span class="preview-label">NEXT</span>
-        <span
-          v-for="(w, i) in preview"
-          :key="i"
-          class="preview-item"
-          :style="{ opacity: 1 - i * 0.25 }"
-        >{{ w }}</span>
+      <div v-else-if="showPhonetic && phonetic" class="phrase-phonetic standalone">
+        {{ phonetic }}
       </div>
+
     </div>
   </div>
 </template>
@@ -98,22 +130,25 @@ const slots = computed(() => {
   flex: 1;
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
   padding: 20px;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .arena-grid {
   position: relative;
   width: 100%;
   max-width: 900px;
-  height: 100%;
-  min-height: 260px;
+  height: auto;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 26px;
+  padding: 12px 0;
   animation: shake 0.25s ease;
 }
 
@@ -181,6 +216,40 @@ const slots = computed(() => {
   color: transparent;
 }
 
+/* 音标（随例句展开或按钮揭示） */
+.phrase-phonetic {
+  font-family: "Times New Roman", "Noto Sans IPA", "Segoe UI", serif;
+  font-size: clamp(16px, 2vw, 22px);
+  letter-spacing: 0.04em;
+  color: var(--cyan);
+  opacity: 0.9;
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+  text-align: center;
+}
+
+/* 收藏按钮 */
+.fav-btn {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 3px 12px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.fav-btn:hover {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.5);
+}
+.fav-btn.on {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.55);
+  box-shadow: 0 0 14px rgba(255, 184, 0, 0.18);
+}
+
 /* 例句揭示按钮 */
 .phrase-toggle {
   background: none;
@@ -209,7 +278,8 @@ const slots = computed(() => {
 .phrase-row {
   font-size: 15px;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   justify-content: center;
   align-items: baseline;
 }
@@ -223,24 +293,66 @@ const slots = computed(() => {
   color: var(--dim);
 }
 
-/* NEXT */
-.preview {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 14px;
-  min-height: 20px;
+@media (max-width: 600px) {
+  .arena {
+    padding: 10px;
+  }
+  .arena-grid {
+    gap: 14px;
+    padding: 6px 0;
+  }
+  .word-holder {
+    gap: clamp(2px, 1.5vw, 6px);
+    max-width: 100%;
+  }
+  /* 字母槽按词长缩放：18 字母的长词也能排在一行 */
+  .slot {
+    width: clamp(14px, calc(82vw / (var(--len) + 1.6)), 34px);
+    height: clamp(30px, 11vw, 46px);
+    font-size: clamp(11px, calc(82vw / (var(--len) + 1.6) * 0.7), 26px);
+  }
+  .meaning-text {
+    font-size: clamp(17px, 5vw, 30px);
+  }
+  .phrase-row {
+    font-size: 12px;
+    gap: 4px 8px;
+  }
+  .phrase-en {
+    font-size: 13px;
+  }
+  .phrase-cn {
+    font-size: 12px;
+  }
 }
-.preview-label {
-  font-size: 10px;
-  letter-spacing: 0.4em;
-  color: var(--dim);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 8px 2px 12px;
+
+@media (pointer: coarse) {
+  .fav-btn,
+  .phrase-toggle {
+    min-height: 40px;
+    padding: 8px 16px;
+  }
 }
-.preview-item {
-  color: var(--dim);
-  letter-spacing: 0.08em;
+
+@media (max-height: 560px) {
+  .arena {
+    padding: 6px 10px;
+  }
+  .arena-grid {
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .meaning-tag {
+    margin-bottom: 4px;
+  }
+  .meaning-text {
+    font-size: clamp(15px, 4vw, 26px);
+    line-height: 1.25;
+  }
+  .fav-btn,
+  .phrase-toggle {
+    min-height: 32px;
+    padding: 2px 10px;
+  }
 }
 </style>

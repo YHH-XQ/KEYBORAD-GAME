@@ -54,7 +54,7 @@ const num = computed(() => Math.max(1, Math.ceil(props.countdownLeft)))
 .cd-num {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 120px;
+  font-size: clamp(64px, 22vh, 120px);
   line-height: 1;
   color: var(--cyan);
   text-shadow: 0 0 30px rgba(0, 240, 255, 0.7), 0 0 90px rgba(0, 240, 255, 0.3);
@@ -66,5 +66,22 @@ const num = computed(() => Math.max(1, Math.ceil(props.countdownLeft)))
   color: var(--dim);
   letter-spacing: 0.5em;
   animation: blink-caret 1.2s steps(1) infinite;
+}
+
+@media (max-height: 560px) {
+  .overlay {
+    gap: 6px;
+    padding: 8px;
+  }
+  .cd-level {
+    font-size: 15px;
+  }
+  .cd-goal {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  .cd-hint {
+    display: none;
+  }
 }
 </style>

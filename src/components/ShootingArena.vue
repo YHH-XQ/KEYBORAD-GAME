@@ -5,7 +5,15 @@ import EnemyShip from './EnemyShip.vue'
 
 type ShootingEngine = ReturnType<typeof useShootingMode>
 
-const props = defineProps<{ engine: ShootingEngine; lockedMeaning?: string }>()
+const props = defineProps<{
+  engine: ShootingEngine
+  lockedMeaning?: string
+  lockedWord?: string
+  /** 当前锁定目标是否已收藏 */
+  favorited?: boolean
+}>()
+
+const emit = defineEmits<{ toggleFavorite: [] }>()
 
 const containerEl = ref<HTMLElement | null>(null)
 const shaking = ref(false)
@@ -62,8 +70,20 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
     <!-- 击杀线 -->
     <div class="kill-line" title=""></div>
 
-    <!-- 锁定目标的中文释义 -->
-    <div v-if="lockedMeaning" class="locked-meaning">{{ lockedMeaning }}</div>
+    <!-- 锁定目标的中文释义 + 收藏 -->
+    <div v-if="lockedMeaning" class="locked-row">
+      <span class="locked-meaning">{{ lockedMeaning }}</span>
+      <button
+        class="fav-btn"
+        :class="{ on: favorited }"
+        type="button"
+        :title="favorited ? '取消收藏' : '收藏锁定单词'"
+        @mousedown.prevent
+        @click="emit('toggleFavorite')"
+      >
+        {{ favorited ? '★' : '☆' }}
+      </button>
+    </div>
 
     <!-- 敌人 -->
     <EnemyShip
@@ -149,18 +169,47 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
 }
 
 /* 锁定目标释义（击杀线上方） */
-.locked-meaning {
+.locked-row {
   position: absolute;
   left: 50%;
-  bottom: 118px;
+  bottom: 114px;
   transform: translateX(-50%);
-  max-width: 70%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 76%;
+  z-index: 7;
+}
+.locked-meaning {
   font-size: 13px;
   letter-spacing: 0.1em;
   color: var(--amber);
   text-shadow: 0 0 12px rgba(255, 184, 0, 0.35);
   pointer-events: none;
-  z-index: 7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fav-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: rgba(10, 20, 40, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--dim);
+  font-size: 14px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.15s, border-color 0.15s;
+}
+.fav-btn:hover {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.5);
+}
+.fav-btn.on {
+  color: var(--amber);
+  border-color: rgba(255, 184, 0, 0.55);
 }
 
 /* 激光 */
@@ -218,6 +267,9 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
   transform: translateX(-50%);
   width: 48px;
   height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   pointer-events: none;
   z-index: 4;
 }
@@ -274,5 +326,37 @@ const showKillHint = computed(() => props.engine.status.value === 'playing')
 @keyframes exhaust {
   from { transform: translateX(-50%) scaleY(0.6); opacity: 0.7; }
   to { transform: translateX(-50%) scaleY(1.3); opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  /* 提示不再折成“锁定目 / 标” */
+  .mode-hint {
+    top: 8px;
+    max-width: 72%;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .locked-row {
+    max-width: 86%;
+    bottom: 112px;
+    gap: 6px;
+  }
+  .locked-meaning {
+    font-size: 12px;
+  }
+  .fav-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+}
+
+/* 横屏矮屏：舞台高度有限，隐藏顶部提示 */
+@media (max-height: 560px) {
+  .mode-hint {
+    display: none;
+  }
 }
 </style>

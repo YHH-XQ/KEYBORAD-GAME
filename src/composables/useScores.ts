@@ -3,7 +3,7 @@ import type { BestRecord, GameMode } from '../types'
 import { EMPTY_BEST } from '../types'
 import { loadJSON, saveJSON } from './useStorage'
 import { pushBest } from '../services/api'
-import { currentUser, offline } from './useAuth'
+import { authToken, currentUser, offline } from './useAuth'
 
 /**
  * 最高纪录：内存响应式态为唯一事实源。
@@ -15,12 +15,14 @@ import { currentUser, offline } from './useAuth'
 const bests = reactive<Record<GameMode, BestRecord>>({
   word: { ...EMPTY_BEST },
   study: { ...EMPTY_BEST },
+  meaning: { ...EMPTY_BEST },
   shooting: { ...EMPTY_BEST },
 })
 
 const STORAGE_KEY: Record<GameMode, string> = {
   word: 'best.word',
   study: 'best.study',
+  meaning: 'best.meaning',
   shooting: 'best.shooting',
 }
 
@@ -36,6 +38,7 @@ export function getBest(mode: GameMode): BestRecord {
 export function loadLocalScores(): void {
   bests.word = loadJSON<BestRecord>(keyFor('word'), { ...EMPTY_BEST })
   bests.study = loadJSON<BestRecord>(keyFor('study'), { ...EMPTY_BEST })
+  bests.meaning = loadJSON<BestRecord>(keyFor('meaning'), { ...EMPTY_BEST })
   bests.shooting = loadJSON<BestRecord>(keyFor('shooting'), { ...EMPTY_BEST })
 }
 
@@ -43,9 +46,11 @@ export function loadLocalScores(): void {
 export function hydrateScores(best: Record<GameMode, BestRecord>): void {
   bests.word = { ...EMPTY_BEST, ...best.word }
   bests.study = { ...EMPTY_BEST, ...best.study }
+  bests.meaning = { ...EMPTY_BEST, ...best.meaning }
   bests.shooting = { ...EMPTY_BEST, ...best.shooting }
   saveJSON(keyFor('word'), bests.word)
   saveJSON(keyFor('study'), bests.study)
+  saveJSON(keyFor('meaning'), bests.meaning)
   saveJSON(keyFor('shooting'), bests.shooting)
 }
 
@@ -54,8 +59,10 @@ function persistLocal(mode: GameMode): void {
 }
 
 function pushRemote(mode: GameMode, rec: BestRecord): void {
-  if (offline.value || !currentUser.value) return
-  pushBest(currentUser.value.id, mode, rec).catch((err) => {
+  const user = currentUser.value
+  const token = authToken.value
+  if (offline.value || !user || !token) return
+  pushBest(user.id, mode, rec, token).catch((err) => {
     console.warn('[scores] 同步最高纪录失败（本地缓存已兜底）', err)
   })
 }

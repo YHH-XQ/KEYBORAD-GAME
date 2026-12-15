@@ -1,10 +1,11 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import type { LevelConfig, ModeEngine, StudyMissed, StudyStyle } from '../types'
-import { pickWord, meaningOf } from '../data/words'
-import { VOCAB } from '../data/cet6-words'
+import type { GameMode, LevelConfig, ModeEngine, StudyMissed, StudyStyle, WordSource } from '../types'
+import { pickAnyWord, meaningOf, buildMeaningOptions } from '../data/words'
 import { createEngineBase } from './engineBase'
 import { computeWordPoints } from './useScore'
 import { sfx } from './useAudio'
+import { sourceWordPool } from './useWordSource'
+import { recordReview } from './useMemory'
 
 /**
  * 背单词闯关引擎（复用关卡基座：倒计时/配额/时限/连击/时间奖励）：
@@ -23,7 +24,12 @@ export interface QuizState {
   picked: number
 }
 
-export function useStudyMode(style: StudyStyle): ModeEngine & {
+export function useStudyMode(
+  style: StudyStyle,
+  source: WordSource = 'all',
+  /** 结算归属的模式：背单词闯关='study'；独立英译中模式='meaning'（固定 quiz 玩法） */
+  mode: GameMode = 'study',
+): ModeEngine & {
   /** 玩法标识（展示层用） */
   styleName: StudyStyle
   /** 当前题目单词 */
@@ -44,7 +50,7 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
   /** quiz 用：点击选择选项 */
   pickOption: (i: number) => void
 } {
-  const base = createEngineBase('study')
+  const base = createEngineBase(mode)
 
   const current = ref({ word: '', meaning: '' })
   const typedLen = ref(0)
@@ -55,6 +61,8 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
   const missedWords = ref<StudyMissed[]>([])
   const missedSeen = new Set<string>()
   const recent = new Set<string>()
+  /** 本关词源候选池（null = 全库） */
+  let levelPool: string[] | null = null
 
   /** 待展示队列（当前词之后的 3 个词） */
   const queue = ref<{ word: string; meaning: string }[]>([])
@@ -77,21 +85,13 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
   })
 
   function takeWord(cfg: LevelConfig): { word: string; meaning: string } {
-    const w = pickWord(cfg.wordLenMin, cfg.wordLenMax, recent)
+    const w = pickAnyWord(levelPool, cfg.wordLenMin, cfg.wordLenMax, recent)
     return { word: w, meaning: meaningOf(w) }
   }
 
   function makeQuiz(cfg: LevelConfig): void {
     const item = takeWord(cfg)
-    const options = [item.meaning]
-    for (let guard = 0; options.length < 4 && guard < 200; guard++) {
-      const m = meaningOf(VOCAB[Math.floor(Math.random() * VOCAB.length)].word)
-      if (m && !options.includes(m)) options.push(m)
-    }
-    for (let i = options.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[options[i], options[j]] = [options[j], options[i]]
-    }
+    const options = buildMeaningOptions(item.meaning)
     quiz.value = { options, correct: options.indexOf(item.meaning), picked: -1 }
     current.value = item
     typedLen.value = 0
@@ -110,6 +110,7 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
   function fillQueue(cfg: LevelConfig): void {
     missedSeen.clear()
     missedWords.value = []
+    levelPool = sourceWordPool(source, cfg.wordLenMin, cfg.wordLenMax)
     if (style === 'quiz') {
       makeQuiz(cfg)
       return
@@ -136,6 +137,7 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
   function completeWord(): void {
     const item = current.value
     if (mistakesInWord > 0) addMissed(item)
+    recordReview(item.word, item.meaning, mistakesInWord === 0)
     base.addScore(computeWordPoints(item.word, mistakesInWord, base.hud.combo))
     base.hud.quotaDone++
     sfx.wordDone()
@@ -152,6 +154,7 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
     q.picked = i
     if (i === q.correct) {
       base.onCorrectKey()
+      recordReview(current.value.word, current.value.meaning, true)
       base.addScore(computeWordPoints(current.value.word, 0, base.hud.combo))
       base.hud.quotaDone++
       sfx.wordDone()
@@ -164,6 +167,7 @@ export function useStudyMode(style: StudyStyle): ModeEngine & {
       base.onWrongKey()
       errorFlash.value++
       addMissed(current.value)
+      recordReview(current.value.word, current.value.meaning, false)
       wordDoneDelay = 0.6 // 短暂亮出正确答案后换题
     }
   }
