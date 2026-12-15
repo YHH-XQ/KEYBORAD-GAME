@@ -40,6 +40,9 @@ const quizEngine =
 const engine: ModeEngine = (wordEngine ?? shootEngine ?? studyEngine ?? meaningEngine)!
 const loop = useGameLoop((dt) => engine.tick(dt))
 
+/** 英译中答错后等待用户看完例句确认（此时读秒冻结） */
+const quizReviewPending = computed(() => !!quizEngine?.quiz.value?.reviewPending)
+
 /** 当前可收藏的单词（单词/背单词/英译中取当前词，射击取锁定目标） */
 const activeWord = computed(() => {
   if (wordEngine) return wordEngine.currentWord.value
@@ -66,11 +69,15 @@ function onKeydown(e: KeyboardEvent) {
   if ((studyEngine || meaningEngine) && engine.status.value === 'playing') {
     if (e.key === 'Enter') {
       e.preventDefault()
-      onToggleFavorite()
+      // 英译中答错复盘时，回车用于确认看完了例句并进入下一题
+      if (quizReviewPending.value) quizEngine?.confirmReview()
+      else onToggleFavorite()
       return
     }
     if (e.key === ' ' || e.code === 'Space') {
       e.preventDefault()
+      // 复盘时例句保持展开，不允许收起
+      if (quizReviewPending.value) return
       studyArenaRef.value?.toggleReveal()
       quizArenaRef.value?.toggleReveal()
       return
@@ -134,7 +141,10 @@ function exitGame() {
 
 <template>
   <div class="game" :class="{ 'is-quiz': isQuizMode }">
-    <GameHud :hud="engine.hud" />
+    <GameHud
+      :hud="engine.hud"
+      :timer-paused="quizReviewPending && engine.status.value === 'playing'"
+    />
 
     <div class="stage">
       <WordArena
@@ -175,7 +185,10 @@ function exitGame() {
         :picked="quizEngine.quiz.value?.picked ?? -1"
         :error-flash="quizEngine.errorFlash.value"
         :favorited="activeFavorited"
+        :review-pending="quizEngine.quiz.value?.reviewPending ?? false"
+        :require-confirm="!!meaningEngine"
         @pick="quizEngine.pickOption"
+        @confirm="quizEngine.confirmReview"
         @toggle-favorite="onToggleFavorite"
       />
 

@@ -4,12 +4,14 @@ import type { HudState } from '../types'
 
 const props = defineProps<{
   hud: HudState
+  /** 答错复盘等待确认期间，读秒已冻结 */
+  timerPaused?: boolean
 }>()
 
 const timerPct = computed(() =>
   props.hud.timeLimit > 0 ? (props.hud.timeLeft / props.hud.timeLimit) * 100 : 0,
 )
-const timerLow = computed(() => timerPct.value < 25)
+const timerLow = computed(() => !props.timerPaused && timerPct.value < 25)
 const quotaPct = computed(() =>
   props.hud.quotaTotal > 0 ? (props.hud.quotaDone / props.hud.quotaTotal) * 100 : 0,
 )
@@ -43,6 +45,7 @@ watch(
     <div class="hud-block hud-center">
       <div class="hud-label" :class="{ low: timerLow }">
         TIME {{ hud.timeLeft.toFixed(1) }}s
+        <span v-if="timerPaused" class="timer-paused">· 已暂停</span>
       </div>
       <div class="timer-bar" :class="{ low: timerLow }">
         <div class="timer-fill" :class="{ low: timerLow }" :style="{ width: timerPct + '%' }"></div>
@@ -103,6 +106,10 @@ watch(
 .hud-label.low {
   color: var(--err);
   animation: blink-caret 0.5s steps(1) infinite;
+}
+.timer-paused {
+  color: var(--amber);
+  letter-spacing: 0.12em;
 }
 
 .hud-score {

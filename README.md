@@ -48,7 +48,7 @@ localStorage 天生按浏览器隔离，无法跨浏览器同步。本项目采�
 
 - **单词闯关**：大字显示当前单词，逐字母输入，输对一个词配额 +1；当前词下方显示中文释义，下方显示接下来 3 个预览词。
 - **背单词**：任意词库专项训练，见下节。
-- **英译中**：屏幕显示英文单词，给出 4 个中文释义选项（1 个正确 + 3 个随机干扰项），按 `1-4` 或点击选择；答对得词分并累计连击，答错清连击、记入错词并短暂亮出正确答案后换题；独立最高纪录 `best.meaning`，复用四选一竞技场与记忆曲线更新。
+- **英译中**：屏幕显示英文单词，给出 4 个中文释义选项（1 个正确 + 3 个随机干扰项），按 `1-4` 或点击选择；答对得词分并累计连击；答错清连击、记入错词，停留在当前题并暂停读秒，自动展开例句和正确释义，按 `Enter` 或点击确认后才进入下一题并恢复读秒；独立最高纪录 `best.meaning`，复用四选一竞技场与记忆曲线更新。
 - **射击闯关**（ZType 风）：敌舰携带单词从上方逼近，直接输入任意存活敌舰的首字母即锁定它，输完整词发射激光将其击毁；锁定目标时击杀线上方会显示它的中文释义。敌舰抵达底部击杀线会扣一条命，共 3 条命。
 
 ## 背单词模块
@@ -95,7 +95,7 @@ localStorage 天生按浏览器隔离，无法跨浏览器同步。本项目采�
 | `junior` | 初中英语 | BNC/COCA `examType` 含「初中」 | 5,202 | 4,984 | 4,712 (90.6%) | 5,196 |
 | `senior` | 高中英语 | BNC/COCA `examType` 含「高中」 | 10,084 | 9,294 | 8,918 (88.4%) | 10,079 |
 | `cet4` | CET4 四级 | BNC/COCA `examType` 含「CET4」 | 14,447 | 12,793 | 12,510 (86.6%) | 14,389 |
-| `cet6` | CET6 六级（默认） | 根目录 `CET6.json`（现有精编词库） | 3,990 | 3,543 | 3,964 (99.3%) | 2,911 |
+| `cet6` | CET6 六级（默认） | 根目录 `CET6.json`（现有精编词库）+ BNC/COCA 补充例句 | 3,990 | 3,543 | 3,964 (99.3%) | 3,940 |
 | `kaoyan` | 考研英语 | BNC/COCA `examType` 含「考研」 | 14,466 | 13,322 | 12,405 (85.8%) | 14,429 |
 | `ielts` | 雅思 IELTS | BNC/COCA `examType` 含「IELTS」 | 11,013 | 9,247 | 9,130 (82.9%) | 10,911 |
 | `toefl` | 托福 TOEFL | BNC/COCA `examType` 含「TOEFL」 | 10,568 | 9,301 | 8,541 (80.8%) | 10,471 |
@@ -112,6 +112,7 @@ npm run build:wordbooks            # 重新生成全部词库数据 + 生成 src
 ```
 
 - `scripts/build-wordbooks.mjs`：读取根目录 `CET6.json`（`cet6`）与 BNC 数据（按 `examType` 归类 `junior` / `senior` / `cet4` / `kaoyan` / `ielts` / `toefl` / `sat` / `gre` / `gmat` / `business`），清洗后写出 `public/data/wordbooks/<id>.json`（`[[word, meaning, phonetic], ...]`）、`<id>.phrases.json`（`{ word: [[phrase, translation], ...] }`，每词最多 2 条）与 `src/data/wordbooks.ts`（生成物，请勿手改）；
+- **CET6 例句补充**：CET6 原有 `phrases` 优先保留（按小写短语 + 释义去重后最多 2 条）；对例证不足 2 条的 1,631 个 CET6 词，读取 BNC/COCA 对应词 JSON 的 `sentences`，过滤过长与残缺机翻后优先选含该词根的较短双语例句补足，无合格句子时用多词 `phrs` 兜底；共补充 1,570 词（2,589 条双语例句 + 10 条短语），有例句的 CET6 词从 2,911 → **3,940**（3,929 词 2 条、11 词 1 条），剩余 50 词因 BNC 无对应文件或无合适例句保持无例句（如 aspirational、bridegroom 等派生 / 组合 / 文化词）。只补例句，不改动词表、释义与音标；
 - 清洗规则：`word` 小写纯 `a-z`、按词去重、必须有释义；释义合并各义项（BNC 剥离「人名」类噪声义项）并截断至 160 字；音标 cet6 取 `scripts/data/ecdict-phonetics.json`（ECDICT 侧车，命中 3,964/3,990），BNC 取 `usPhone` 优先、其次 `ukPhone`；
 - 3–10 字母之外的词保留在词表中作四选一干扰项，但关卡目标词只从 3–10 字母范围取（各词库 3–10 字母池均远超关卡配额）；
 - `src/data/words.ts` 维护当前激活词库的分桶 / 释义索引 / 音标索引 / 词集合；`src/composables/useWordbook.ts` 负责切换、缓存与 localStorage 持久化；`src/services/phrases.ts` 按当前词库加载短语数据（加载失败静默降级）。
@@ -120,7 +121,7 @@ npm run build:wordbooks            # 重新生成全部词库数据 + 生成 src
 - 生产静态服务 `server/index.mjs` 对文本资源（词库 JSON / 短语 JSON / JS / CSS / HTML / SVG / TXT，>1KB 且客户端支持 gzip）做 gzip 压缩，并按 `路径 + size + mtime` 缓存压缩结果（LRU 48 条）；同时发送 `ETag` 与 `Vary: Accept-Encoding`，`If-None-Match` 命中返回 304。缓存头：`/assets/*` 为 `public, max-age=31536000, immutable`；`/data/wordbooks/*` 为 `public, max-age=0, must-revalidate`（靠 ETag 重新验证）；`index.html` 与 SPA fallback 为 `no-cache`；其余静态文件 `max-age=3600`。
 - 客户端运行时词库缓存为 LRU，最多保留最近 **4 本**（当前激活词库必保留）；短语例句缓存最多保留最近 **2 本**，避免切遍所有词库后常驻内存过大；切回被淘汰词库时重新按需加载（HTTP 缓存 + ETag 仍可复用）。
 - 启动流程：`App.vue` 先 `bootArcade()` 并立即进入登录 / 主页，当前词库在后台预热；点击进入选关 / 选玩法时若词库尚未就绪则在启动屏等待，失败可重试，不再让首屏等待大词库下载。
-- 词库数据与释义内容保持现状（不进一步缩减释义截断长度）。
+- 词库数据与释义内容保持现状（不进一步缩减释义截断长度）；CET6 短语/例句文件因补充双语例句由约 263KB 增至 548KB（gzip 约 256KB），仍为本地小文件量级。
 
 IPA 展示位置：单词模式词卡、收藏面板直接显示；背单词模式（默写 / 抄写 / 选择）有例句时随例句区一起显示，无例句时点「看音标」按钮揭示（默写模式默认不展示，避免泄露答案）。
 

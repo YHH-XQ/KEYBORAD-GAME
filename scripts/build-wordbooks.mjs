@@ -3,7 +3,8 @@
  *   node scripts/build-wordbooks.mjs
  *
  * 输入：
- *   - 根目录 CET6.json + scripts/data/ecdict-phonetics.json → 词库 cet6（现有六级精编词库）
+ *   - 根目录 CET6.json + scripts/data/ecdict-phonetics.json → 词库 cet6（现有六级精编词库；
+ *     原 phrases 不足 2 条时，从 BNC/COCA 对应词 JSON 的 sentences / phrs 补充例句，不改词表与释义）
  *   - BNC/COCA 词库项目（默认 ../LocalStore/BNC_COCA_EN2CN-main/data，可用 BNC_DIR 环境变量覆盖）
  *     按每词 JSON 的 examType 归类出：初中 / 高中 / CET4 / 考研 / 雅思 / 托福 / SAT / GRE / GMAT / 商务英语
  *
@@ -116,10 +117,15 @@ function buildCet6() {
       typeof phonetics[word] === 'string' ? cleanPhonetic(phonetics[word]) : '',
     ])
     const list = []
+    const seenPhrases = new Set()
     for (const p of Array.isArray(entry.phrases) ? entry.phrases : []) {
       const phrase = cleanText(p?.phrase)
       const translation = cleanText(p?.translation)
       if (!phrase || !translation) continue
+      // 原文偶有大小写重复项（如 amplitude modulation (AM)/(am)），去重后保留更多有效例句
+      const key = phrase.toLowerCase() + '\u0000' + translation.toLowerCase()
+      if (seenPhrases.has(key)) continue
+      seenPhrases.add(key)
       list.push([phrase, translation])
       if (list.length >= PHRASES_MAX) break
     }
@@ -207,6 +213,107 @@ function buildFromBnc() {
   return { byId, stats: { files: files.length, parsed, skipped } }
 }
 
+// ---------------------------------------------------------------- CET6 例句补充（BNC/COCA 双语例句）
+
+/**
+ * 现有 CET6 词库部分词没有短语例句或仅 1 条：
+ * 保留原有 phrases 优先，不足 PHRASES_MAX 时从 BNC/COCA 单词 JSON 的 sentences 补充双语例句；
+ * 合格句子不够时再用 phrs（多词短语）兜底。只补例句，不改动词表、释义、音标。
+ */
+function supplementCet6Phrases(cet6) {
+  const stats = {
+    targets: 0,
+    supplementedWords: 0,
+    sentenceEntries: 0,
+    phraseEntries: 0,
+    noFile: 0,
+    noCandidate: 0,
+  }
+
+  function candidateSentences(obj, word) {
+    const list = Array.isArray(obj.sentences) ? obj.sentences : []
+    const out = []
+    const seen = new Set()
+    const re = new RegExp(`(^|[^a-z])${word}[a-z]*([^a-z]|$)`, 'i')
+    for (const s of list) {
+      const en = cleanText(s?.sentence)
+      const tr = cleanText(s?.translation)
+      if (!en || !tr) continue
+      if (!/[\u4e00-\u9fff]/.test(tr)) continue
+      if (en.length < 12 || en.length > 160 || tr.length > 140) continue
+      // 过滤机翻残缺：中文相对英文过短时多半丢了主干（如 “…is KS.” 只译出“的缩写是。”）
+      if (tr.length < Math.max(4, Math.ceil(en.length * 0.2))) continue
+      const key = en.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ en, tr, hasWord: re.test(en), len: en.length })
+    }
+    out.sort((a, b) => Number(b.hasWord) - Number(a.hasWord) || a.len - b.len)
+    return out
+  }
+
+  function candidatePhrases(obj, word) {
+    const out = []
+    const seen = new Set()
+    for (const p of Array.isArray(obj.phrs) ? obj.phrs : []) {
+      const head = cleanText(p?.headword)
+      const tr = cleanText(p?.translation)
+      if (!head || !tr || head.toLowerCase() === word) continue
+      if (head.length > 60 || tr.length > 90 || !head.includes(' ')) continue
+      const key = head.toLowerCase() + '\u0000' + tr.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push([head, tr])
+      if (out.length >= PHRASES_MAX) break
+    }
+    return out
+  }
+
+  for (const [word] of cet6.entries) {
+    const current = cet6.phrases[word] || []
+    if (current.length >= PHRASES_MAX) continue
+    stats.targets++
+    const file = path.join(bncDir, word + '.json')
+    if (!fs.existsSync(file)) {
+      stats.noFile++
+      continue
+    }
+    let obj
+    try {
+      obj = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      stats.noFile++
+      continue
+    }
+    const need = PHRASES_MAX - current.length
+    const existingKeys = new Set(current.map(([a]) => a.toLowerCase()))
+    const extras = candidateSentences(obj, word)
+      .slice(0, need)
+      .map((s) => [s.en, s.tr])
+    for (const [a] of extras) existingKeys.add(a.toLowerCase())
+    let phraseExtra = 0
+    if (extras.length < need) {
+      for (const p of candidatePhrases(obj, word)) {
+        if (extras.length >= need) break
+        const key = p[0].toLowerCase()
+        if (existingKeys.has(key)) continue
+        extras.push(p)
+        existingKeys.add(key)
+        phraseExtra++
+      }
+    }
+    if (!extras.length) {
+      stats.noCandidate++
+      continue
+    }
+    cet6.phrases[word] = current.concat(extras)
+    stats.supplementedWords++
+    stats.phraseEntries += phraseExtra
+    stats.sentenceEntries += extras.length - phraseExtra
+  }
+  return stats
+}
+
 // ---------------------------------------------------------------- 输出
 
 function usableCount(entries) {
@@ -235,6 +342,7 @@ function main() {
 
   const cet6 = buildCet6()
   const bnc = buildFromBnc()
+  const cet6Supp = supplementCet6Phrases(cet6)
   /** @type {Array<{id:string,name:string,shortName:string,desc:string,wordCount:number,usableCount:number}>} */
   const manifest = []
 
@@ -300,6 +408,11 @@ function main() {
   console.log(
     `\nBNC 扫描：${bnc.stats.files} 个文件，命中 ${bnc.stats.parsed} 词，跳过 ${bnc.stats.skipped}` +
       ` | CET6：${cet6.entries.length} 词（原始 ${cet6.stats.raw}，重复 ${cet6.stats.duplicates}，跳过 ${cet6.stats.skipped}）`,
+  )
+  console.log(
+    `CET6 例句补充：目标 ${cet6Supp.targets} 词，补全 ${cet6Supp.supplementedWords} 词` +
+      `（双语例句 ${cet6Supp.sentenceEntries} 条，短语兜底 ${cet6Supp.phraseEntries} 条），` +
+      `无 BNC 文件 ${cet6Supp.noFile} 词，无可用例句 ${cet6Supp.noCandidate} 词`,
   )
   console.log(`已生成清单 ${manifestFile}`)
 }

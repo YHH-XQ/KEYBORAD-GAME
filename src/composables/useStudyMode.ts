@@ -22,6 +22,8 @@ export interface QuizState {
   correct: number
   /** 已选项下标（-1 = 未作答） */
   picked: number
+  /** 英译中答错后停留在当前题，等待用户看完例句并确认 */
+  reviewPending: boolean
 }
 
 export function useStudyMode(
@@ -49,8 +51,12 @@ export function useStudyMode(
   lastClear: { level: number; base: number; timeBonus: number }
   /** quiz 用：点击选择选项 */
   pickOption: (i: number) => void
+  /** 英译中答错复盘：确认已看完例句，进入下一题并恢复计时 */
+  confirmReview: () => void
 } {
   const base = createEngineBase(mode)
+  /** 英译中：答错后停留当前题、暂停读秒并自动展开例句，确认后才换题 */
+  const pauseOnWrong = mode === 'meaning' && style === 'quiz'
 
   const current = ref({ word: '', meaning: '' })
   const typedLen = ref(0)
@@ -92,7 +98,12 @@ export function useStudyMode(
   function makeQuiz(cfg: LevelConfig): void {
     const item = takeWord(cfg)
     const options = buildMeaningOptions(item.meaning)
-    quiz.value = { options, correct: options.indexOf(item.meaning), picked: -1 }
+    quiz.value = {
+      options,
+      correct: options.indexOf(item.meaning),
+      picked: -1,
+      reviewPending: false,
+    }
     current.value = item
     typedLen.value = 0
     reveal.value = 1
@@ -150,7 +161,14 @@ export function useStudyMode(
 
   function pickOption(i: number): void {
     const q = quiz.value
-    if (!q || q.picked !== -1 || base.status.value !== 'playing') return
+    if (
+      !q ||
+      q.picked !== -1 ||
+      q.reviewPending ||
+      wordDoneDelay >= 0 ||
+      base.status.value !== 'playing'
+    )
+      return
     q.picked = i
     if (i === q.correct) {
       base.onCorrectKey()
@@ -168,8 +186,22 @@ export function useStudyMode(
       errorFlash.value++
       addMissed(current.value)
       recordReview(current.value.word, current.value.meaning, false)
-      wordDoneDelay = 0.6 // 短暂亮出正确答案后换题
+      if (pauseOnWrong) {
+        // 停留在当前题并冻结读秒，等待用户看完例句后确认
+        q.reviewPending = true
+        wordDoneDelay = -1
+      } else {
+        wordDoneDelay = 0.6 // 短暂亮出正确答案后换题
+      }
     }
+  }
+
+  function confirmReview(): void {
+    const q = quiz.value
+    if (!q?.reviewPending || base.status.value !== 'playing') return
+    q.reviewPending = false
+    wordDoneDelay = -1
+    makeQuiz(base.levelConfig.value)
   }
 
   function handleKey(e: KeyboardEvent) {
@@ -181,12 +213,15 @@ export function useStudyMode(
     if (e.key === 'Enter') {
       if (base.status.value === 'levelClear') {
         base.beginLevel(base.hud.level + 1, fillQueue)
+      } else if (quiz.value?.reviewPending) {
+        confirmReview()
       }
       return
     }
     if (base.status.value !== 'playing' || wordDoneDelay >= 0) return
 
     if (style === 'quiz') {
+      if (quiz.value?.reviewPending) return
       const idx = ['1', '2', '3', '4'].indexOf(e.key)
       if (idx >= 0) pickOption(idx)
       return
@@ -214,6 +249,8 @@ export function useStudyMode(
   }
 
   function tick(dt: number) {
+    // 英译中答错复盘：整局读秒（时限 / WPM 计时）暂停，确认后才恢复
+    if (quiz.value?.reviewPending) return
     base.tickBase(dt, (dt2) => {
       if (wordDoneDelay >= 0) {
         wordDoneDelay -= dt2
@@ -253,5 +290,6 @@ export function useStudyMode(
     countdownLeft: base.countdownLeft,
     lastClear: base.lastClear,
     pickOption,
+    confirmReview,
   }
 }

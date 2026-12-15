@@ -1,0 +1,36 @@
+[Unit]
+Description=Neon Typing Arcade (keyboard-game)
+Documentation=https://github.com/YHH-XQ/KEYBORAD-GAME
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arcade
+Group=arcade
+WorkingDirectory=/opt/keyboard-game
+
+# 监听端口与 SQLite 数据目录（目录需提前创建并 chown 给 arcade）
+Environment=NODE_ENV=production
+Environment=PORT=5178
+Environment=DATA_DIR=/var/lib/keyboard-game
+
+# 项目运行时零第三方依赖，只需 Node（>= 22.5，推荐 24 LTS）
+# 若 node 不在 /usr/bin/node，用 `which node` 查到的绝对路径替换
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.mjs
+
+# 优雅退出由进程内 SIGTERM 处理（会先关闭 SQLite 完成 WAL checkpoint）
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=3
+
+# 基础安全加固（若启动报权限错误，可先注释掉下面 4 行排查）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/keyboard-game
+
+[Install]
+WantedBy=multi-user.target
